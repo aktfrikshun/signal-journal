@@ -1,0 +1,57 @@
+<h1>Trade for <%= @trade.signal_recommendation.symbol %></h1>
+
+<div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-bottom: 20px;">
+  <div style="border:1px solid #eee; padding:8px; background:#fafafa;">
+    <strong>Symbol:</strong>
+    <div><%= link_to @trade.signal_recommendation.symbol, signal_recommendation_path(@trade.signal_recommendation) %></div>
+  </div>
+
+  <div style="border:1px solid #eee; padding:8px; background:#fafafa;">
+    <strong>State:</strong>
+    <div><%= @trade.state.humanize %></div>
+  </div>
+
+  <div style="border:1px solid #eee; padding:8px; background:#fafafa;">
+    <strong>Entry Price:</strong>
+    <div><%= number_to_currency(@trade.entry_price) if @trade.entry_price %></div>
+  </div>
+
+  <% if @trade.state_open? && @trade.unrealized_result_pct %>
+    <div style="border:1px solid #<%= @trade.unrealized_result_pct > 0 ? '4caf50' : 'f44336' %>; padding:8px; background:#<%= @trade.unrealized_result_pct > 0 ? 'e8f5e8' : 'ffebee' %>;">
+      <strong>Unrealized Result:</strong>
+      <div><%= number_to_percentage(@trade.unrealized_result_pct, precision: 2) %></div>
+    </div>
+  <% end %>
+</div>
+
+<h2>Trade Fills</h2>
+<% if @trade.trade_fills.any? %>
+  <table style="width:100%; border-collapse: collapse;">
+    <thead>
+      <tr>
+        <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;">Type</th>
+        <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;">Quantity</th>
+        <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;">Price</th>
+        <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;">Filled At</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @trade.trade_fills.each do |fill| %>
+        <tr>
+          <td style="padding:8px;"><%= fill.fill_type.humanize %></td>
+          <td style="padding:8px;"><%= fill.quantity %></td>
+          <td style="padding:8px;"><%= number_to_currency(fill.price) %></td>
+          <td style="padding:8px;"><%= fill.filled_at %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No fills recorded yet.</p>
+<% end %>
+
+<div style="margin-top: 20px;">
+  <%= link_to "Edit Trade", edit_trade_path(@trade) %> |
+  <%= link_to "Close Trade", close_trade_trade_path(@trade), method: :patch, data: { confirm: "Mark this trade as closed?" } %> |
+  <%= link_to "Back to Signal", signal_recommendation_path(@trade.signal_recommendation) %>
+</div>

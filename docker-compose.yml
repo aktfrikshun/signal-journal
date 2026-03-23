@@ -1,0 +1,102 @@
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: signal_journal_development
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: bash -lc "bundle check || bundle install && bin/rails db:create db:migrate && bin/rails server -b 0.0.0.0 -p 3000"
+    ports:
+      - "3005:3000"
+    volumes:
+      - .:/app:cached
+    depends_on:
+      - db
+      - redis
+    env_file:
+      - .env
+    environment:
+      RAILS_ENV: development
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/signal_journal_development
+      DATABASE_HOST: db
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: signal_journal_development
+      TEST_DATABASE_HOST: db
+      TEST_DATABASE_USERNAME: postgres
+      TEST_DATABASE_PASSWORD: postgres
+      TEST_DATABASE_PORT: 5432
+      TEST_DATABASE_NAME: signal_journal_test
+      REDIS_URL: redis://redis:6379/1
+
+  test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: bash -lc "bundle check || bundle install && bin/rails db:create db:migrate && bin/rails test"
+    volumes:
+      - .:/app:cached
+    depends_on:
+      - db
+      - redis
+    env_file:
+      - .env
+    environment:
+      RAILS_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/signal_journal_test
+      TEST_DATABASE_URL: postgresql://postgres:postgres@db:5432/signal_journal_test
+      DATABASE_HOST: db
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: signal_journal_development
+      TEST_DATABASE_HOST: db
+      TEST_DATABASE_USERNAME: postgres
+      TEST_DATABASE_PASSWORD: postgres
+      TEST_DATABASE_PORT: 5432
+      TEST_DATABASE_NAME: signal_journal_test
+      REDIS_URL: redis://redis:6379/1
+      PARALLEL_WORKERS: 1
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: bash -lc "bundle check || bundle install && bin/rails db:create db:migrate && bundle exec sidekiq"
+    volumes:
+      - .:/app:cached
+    depends_on:
+      - db
+      - redis
+    env_file:
+      - .env
+    environment:
+      RAILS_ENV: development
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/signal_journal_development
+      DATABASE_HOST: db
+      DATABASE_USERNAME: postgres
+      DATABASE_PASSWORD: postgres
+      DATABASE_PORT: 5432
+      DATABASE_NAME: signal_journal_development
+      TEST_DATABASE_HOST: db
+      TEST_DATABASE_USERNAME: postgres
+      TEST_DATABASE_PASSWORD: postgres
+      TEST_DATABASE_PORT: 5432
+      TEST_DATABASE_NAME: signal_journal_test
+      REDIS_URL: redis://redis:6379/1
+      REFRESH_STALE_PRICES_BATCH_SIZE: 8
+      REFRESH_STALE_PRICES_BATCH_SPACING_MINUTES: 1
+
+volumes:
+  db-data:

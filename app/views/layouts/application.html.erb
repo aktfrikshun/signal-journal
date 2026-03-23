@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title><%= content_for(:title) || "Signal Journal" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Signal Journal">
+    <meta name="mobile-web-app-capable" content="yes">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <%# Enable PWA manifest for installable apps (make sure to enable in config/routes.rb too!) %>
+    <%#= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+  </head>
+
+  <body>
+    <header style="padding:16px; border-bottom:1px solid #ddd; margin-bottom:24px;">
+      <nav style="display:flex; gap:14px; align-items:center;">
+        <strong><%= link_to "Signal Journal", root_path, style: "text-decoration:none; font-size:18px;" %></strong>
+        <%= link_to "Signals", signal_recommendations_path %>
+        <%= link_to "Analyze Today", today_signal_analysis_path %>
+        <%= link_to "Jobs", sidekiq_web_path %>
+        <%= link_to "Trades", trades_path %>
+        <%= link_to "Review", review_path %>
+      </nav>
+    </header>
+
+    <div style="max-width:1200px; margin:0 auto; padding:0 16px;">
+      <% if flash.any? %>
+        <div style="margin-bottom:16px;">
+          <% flash.each do |key, value| %>
+            <div style="padding:8px 12px; margin-bottom:8px; border:1px solid #ccc; background:#f8f8f8;">
+              <strong><%= key.titleize %>:</strong> <%= value %>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <%= yield %>
+    </div>
+  </body>
+</html>

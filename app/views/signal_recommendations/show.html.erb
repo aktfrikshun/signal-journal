@@ -1,0 +1,74 @@
+<h1><%= @signal_recommendation.symbol %> - <%= @signal_recommendation.recommendation_date %></h1>
+
+<% if @signal_recommendation.paper_return_pct %>
+  <div style="background: #e8f5e8; color: #2e7d32; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
+    Paper Return: <%= number_to_percentage(@signal_recommendation.paper_return_pct, precision: 2) %>
+  </div>
+<% end %>
+
+<% if @signal_recommendation.needs_decision? %>
+  <div style="background: #fff3e0; color: #f57c00; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
+    ⚠️ Needs Decision
+  </div>
+<% end %>
+
+<% if @trade %>
+  <div style="background: #e3f2fd; color: #1976d2; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
+    Has <%= @trade.state.humanize %> Trade
+  </div>
+<% end %>
+
+<div style="background: #f5f9ff; color: #245; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
+  Pricing last updated: <%= price_last_updated_label(@signal_recommendation) %>
+</div>
+
+<div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px;">
+  <% @signal_recommendation.attributes.except('id', 'created_at', 'updated_at').each do |field,value| %>
+    <div style="border:1px solid #eee; padding:8px; background:#fafafa;">
+      <strong><%= field.humanize %>:</strong>
+      <div><%= value %></div>
+    </div>
+  <% end %>
+</div>
+
+<h2>Actions</h2>
+<%= link_to "Edit", edit_signal_recommendation_path(@signal_recommendation) %> |
+<%= button_to "Fetch Latest Pricing", fetch_latest_price_signal_recommendation_path(@signal_recommendation), method: :post, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
+<%= button_to "Delete", signal_recommendation_path(@signal_recommendation), method: :delete, form: { style: "display:inline;" }, data: { turbo_confirm: "Delete?" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
+<%= button_to "Mark Buy", mark_buy_signal_recommendation_path(@signal_recommendation), method: :patch, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
+<%= button_to "Mark Watch", mark_watch_signal_recommendation_path(@signal_recommendation), method: :patch, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
+<%= button_to "Mark Skip", mark_skip_signal_recommendation_path(@signal_recommendation), method: :patch, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %>
+
+<h2>Linked Trade</h2>
+<% if @trade %>
+  <p><%= link_to @trade.broker || "Trade ##{@trade.id}", trade_path(@trade) %></p>
+<% else %>
+  <p>No trade linked.</p>
+<% end %>
+
+<h2>Recent Price Snapshots</h2>
+<% if @price_snapshots.present? %>
+  <table style="width:100%; border-collapse: collapse;">
+    <thead><tr><th>At</th><th>Price</th><th>High</th><th>Low</th><th>Volume</th><th>Provider</th><th>Quality</th></tr></thead>
+    <tbody>
+      <% @price_snapshots.each do |snap| %>
+        <tr>
+          <td><%= snap.snapshot_at %></td>
+          <td><%= snap.price %></td>
+          <td><%= snap.day_high %></td>
+          <td><%= snap.day_low %></td>
+          <td><%= snap.volume %></td>
+          <td><%= snap.provider.presence || "—" %></td>
+          <td><%= snap.quote_quality.presence || "—" %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p>No snapshots available yet.</p>
+<% end %>
+
+<h2>Raw Signal Snapshot</h2>
+<pre style="background:#f4f4f4; padding:12px; border:1px solid #ddd;"><%= @signal_recommendation.signal_snapshot %></pre>
+
+<%= link_to "Back to list", signal_recommendations_path %>

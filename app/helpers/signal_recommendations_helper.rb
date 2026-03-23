@@ -1,0 +1,2 @@
+module SignalRecommendationsHelper
+end

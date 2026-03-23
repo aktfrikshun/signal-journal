@@ -1,0 +1,115 @@
+<div style="border: 1px solid #ddd; padding: 16px; margin-bottom: 16px; border-radius: 6px; background: #fafafa;">
+  <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-bottom:12px;">
+    <div>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <strong style="font-size: 18px;"><%= link_to analysis.signal_recommendation.symbol, signal_recommendation_path(analysis.signal_recommendation) %></strong>
+        <span style="padding:4px 8px; border-radius:999px; background:<%= confidence_color(analysis.confidence) %>; color:white; font-size:12px;">
+          <%= analysis.confidence.humanize %> confidence
+        </span>
+        <% analysis_badges(analysis).each do |badge| %>
+          <span style="padding:4px 8px; border-radius:999px; background:#eceff1; font-size:12px;"><%= badge %></span>
+        <% end %>
+      </div>
+      <p style="margin:8px 0 0 0; color:#444;"><strong>Suggested action:</strong> <%= analysis.recommendation.humanize %></p>
+    </div>
+
+    <div style="text-align:right;">
+      <div style="font-size:28px; font-weight:700; color:#1976d2;"><%= number_with_precision(analysis.deterministic_score, precision: 0) %></div>
+      <div style="font-size:12px; color:#666;">Deterministic score</div>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; font-size:14px;">
+    <div><strong>Momentum:</strong> <%= analysis.momentum_score.present? ? number_with_precision(analysis.momentum_score, precision: 0) : "—" %></div>
+    <div><strong>Breakout:</strong> <%= analysis.breakout_score.present? ? number_with_precision(analysis.breakout_score, precision: 0) : "—" %></div>
+    <div><strong>Buy Now eligible:</strong> <%= analysis.buy_now_eligible? ? "Yes" : "No" %></div>
+    <div><strong>Entry score:</strong> <%= analysis.signal_recommendation.entry_score || "—" %></div>
+    <div><strong>Win rate:</strong> <%= analysis.signal_recommendation.win_rate.present? ? number_to_percentage(analysis.signal_recommendation.win_rate, precision: 1) : "—" %></div>
+    <div><strong>Entry:</strong> <%= analysis.signal_recommendation.chartinglens_entry_price.present? ? number_to_currency(analysis.signal_recommendation.chartinglens_entry_price) : "—" %></div>
+    <div><strong>Current:</strong> <%= analysis.signal_recommendation.last_price.present? ? number_to_currency(analysis.signal_recommendation.last_price) : "—" %></div>
+    <div><strong>Target:</strong> <%= analysis.signal_recommendation.target_price.present? ? number_to_currency(analysis.signal_recommendation.target_price) : "—" %></div>
+    <div><strong>Stop:</strong> <%= analysis.signal_recommendation.stop_loss_price.present? ? number_to_currency(analysis.signal_recommendation.stop_loss_price) : "—" %></div>
+    <div><strong>Reward/risk:</strong> <%= analysis.reward_risk_ratio.present? ? "#{number_with_precision(analysis.reward_risk_ratio, precision: 2)}x" : "—" %></div>
+    <div><strong>Paper return:</strong> <%= analysis.paper_return_pct.present? ? number_to_percentage(analysis.paper_return_pct, precision: 2) : "—" %></div>
+    <div><strong>Open trade:</strong> <%= analysis.has_open_trade? ? "Yes" : "No" %></div>
+    <div><strong>Price updated:</strong> <%= price_last_updated_label(analysis.signal_recommendation) %></div>
+    <div><strong>Source:</strong> <%= analysis.source == "rules+ai" ? "Rules + AI" : "Rules only" %></div>
+    <div><strong>Quote provider:</strong> <%= analysis.metadata_json["quote_provider"].presence || "unknown" %></div>
+    <div><strong>Quote quality:</strong> <%= analysis.metadata_json["quote_quality"].presence || "ok" %></div>
+  </div>
+
+  <div style="padding:12px; margin-bottom:12px; background:white; border-left:3px solid #1976d2;">
+    <strong>Summary</strong>
+    <p style="margin:8px 0 0 0;"><%= analysis.summary %></p>
+  </div>
+
+  <% if analysis.momentum_notes_list.any? || analysis.breakout_notes_list.any? %>
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">
+      <% if analysis.momentum_notes_list.any? %>
+        <div style="padding:12px; background:white; border-left:3px solid #2e7d32;">
+          <strong>Momentum notes</strong>
+          <ul style="margin:6px 0 0 18px;">
+            <% analysis.momentum_notes_list.each do |note| %>
+              <li><%= note %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <% if analysis.breakout_notes_list.any? %>
+        <div style="padding:12px; background:white; border-left:3px solid #1976d2;">
+          <strong>Breakout notes</strong>
+          <ul style="margin:6px 0 0 18px;">
+            <% analysis.breakout_notes_list.each do |note| %>
+              <li><%= note %></li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if analysis.good_reasons_list.any? %>
+    <div style="margin-bottom:12px; color:#2e7d32;">
+      <strong>Good reasons</strong>
+      <ul style="margin:6px 0 0 18px;">
+        <% analysis.good_reasons_list.each do |reason| %>
+          <li><%= reason %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <% if analysis.bad_reasons_list.any? %>
+    <div style="margin-bottom:12px; color:#b71c1c;">
+      <strong>Risk factors</strong>
+      <ul style="margin:6px 0 0 18px;">
+        <% analysis.bad_reasons_list.each do |reason| %>
+          <li><%= reason %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <% if analysis.metadata_json["quote_warnings"].present? %>
+    <div style="margin-bottom:12px; color:#8d6e63;">
+      <strong>Quote notes</strong>
+      <ul style="margin:6px 0 0 18px;">
+        <% Array(analysis.metadata_json["quote_warnings"]).each do |warning| %>
+          <li><%= warning %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <% if analysis.what_to_watch_list.any? %>
+    <div style="color:#555;">
+      <strong>What to watch</strong>
+      <ul style="margin:6px 0 0 18px;">
+        <% analysis.what_to_watch_list.each do |item| %>
+          <li><%= item %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+</div>

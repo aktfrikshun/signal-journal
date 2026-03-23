@@ -1,0 +1,32 @@
+<h1>New Signal Recommendation</h1>
+
+<% if flash[:notice] %>
+  <div style="background-color: #d4edda; color: #155724; padding: 10px; margin-bottom: 20px; border-radius: 5px;">
+    <%= flash[:notice] %>
+  </div>
+<% end %>
+
+<% if flash[:warning] %>
+  <div style="background-color: #fff3cd; color: #856404; padding: 10px; margin-bottom: 20px; border-radius: 5px;">
+    <%= flash[:warning] %>
+  </div>
+<% end %>
+
+<div style="border: 1px solid #ccc; padding: 20px; margin-bottom: 30px; border-radius: 5px;">
+  <h3>Paste ChartingLens Signal</h3>
+  <%= form_with url: parse_signal_signal_recommendations_path, method: :post, local: true do |form| %>
+    <div style="margin-bottom: 15px;">
+      <%= form.label :signal_snapshot, "Raw Signal Text", style: "display: block; margin-bottom: 5px;" %>
+      <%= form.text_area :signal_snapshot,
+                         value: @signal_recommendation&.signal_snapshot,
+                         placeholder: "Paste your ChartingLens signal text here...",
+                         style: "width: 100%; height: 150px; padding: 10px; font-family: monospace;" %>
+    </div>
+    <%= form.submit "Parse Signal", style: "background-color: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer;" %>
+  <% end %>
+</div>
+
+<h3>Recommendation Details</h3>
+<%= render "form", signal_recommendation: @signal_recommendation %>
+
+<%= link_to "Back", signal_recommendations_path %>

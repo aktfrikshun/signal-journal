@@ -1,0 +1,127 @@
+<h1>Review Parsed Signals</h1>
+
+<p>Review and edit the signals parsed from your ChartingLens paste. Only selected signals will be saved. Nothing is saved until you click "Save Selected Signals".</p>
+
+<%= form_with url: batch_create_from_parse_signal_recommendations_path, method: :post, local: true do |form| %>
+  <div style="margin-bottom: 20px;">
+    <label>
+      <input type="checkbox" id="select-all" onchange="toggleAll(this.checked)">
+      Select/Deselect All
+    </label>
+  </div>
+
+<% @parsed_signals.each_with_index do |signal, index| %>
+    <% prefix = "parsed_signals[#{index}]" %>
+    <div style="border: 1px solid #ddd; padding: 15px; margin-bottom: 15px; border-radius: 5px;">
+      <div style="display: flex; align-items: center; margin-bottom: 10px;">
+        <%= hidden_field_tag "#{prefix}[save]", "0" %>
+        <%= check_box_tag "#{prefix}[save]", "1", signal[:save], style: "margin-right: 10px;" %>
+
+        <strong><%= signal[:symbol] || "No Symbol" %></strong>
+
+        <% if SignalRecommendation.exists?(symbol: signal[:symbol], recommendation_date: signal[:recommendation_date] || Date.current, source: signal[:source] || "ChartingLens") %>
+          <span style="color: #f57c00; margin-left: 10px;">⚠️ Duplicate - will update</span>
+        <% end %>
+
+        <% missing_fields = []
+           missing_fields << "symbol" if signal[:symbol].blank?
+           missing_fields << "entry price" if signal[:chartinglens_entry_price].blank?
+           missing_fields << "target" if signal[:target_price].blank?
+           missing_fields << "stop" if signal[:stop_loss_price].blank?
+        %>
+        <% if missing_fields.any? %>
+          <span style="color: #d32f2f; margin-left: 10px;">Missing: <%= missing_fields.join(", ") %></span>
+        <% end %>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+        <div>
+          <%= label_tag "#{prefix}_symbol", "Symbol" %>
+          <%= text_field_tag "#{prefix}[symbol]", signal[:symbol], id: "#{prefix}_symbol", style: "width: 100%;" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_recommendation_date", "Recommendation date" %>
+          <%= date_field_tag "#{prefix}[recommendation_date]", signal[:recommendation_date] || Date.current, id: "#{prefix}_recommendation_date" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_source", "Source" %>
+          <%= text_field_tag "#{prefix}[source]", signal[:source] || "ChartingLens", id: "#{prefix}_source" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_status", "Status" %>
+          <%= select_tag "#{prefix}[status]", options_for_select(SignalRecommendation.statuses.keys, signal[:status] || "new"), id: "#{prefix}_status" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_decision", "Decision" %>
+          <%= select_tag "#{prefix}[decision]", options_for_select([["", ""]] + SignalRecommendation.decisions.keys.map { |d| [d, d] }, signal[:decision]), id: "#{prefix}_decision" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_entry_score", "Entry score" %>
+          <%= number_field_tag "#{prefix}[entry_score]", signal[:entry_score], step: 1, id: "#{prefix}_entry_score" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_win_rate", "Win rate" %>
+          <%= number_field_tag "#{prefix}[win_rate]", signal[:win_rate], step: 0.1, id: "#{prefix}_win_rate" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_analyst_upside", "Analyst upside" %>
+          <%= number_field_tag "#{prefix}[analyst_upside]", signal[:analyst_upside], step: 0.1, id: "#{prefix}_analyst_upside" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_chartinglens_entry_price", "ChartingLens entry price" %>
+          <%= number_field_tag "#{prefix}[chartinglens_entry_price]", signal[:chartinglens_entry_price], step: 0.01, id: "#{prefix}_chartinglens_entry_price" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_target_price", "Target price" %>
+          <%= number_field_tag "#{prefix}[target_price]", signal[:target_price], step: 0.01, id: "#{prefix}_target_price" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_stop_loss_price", "Stop loss price" %>
+          <%= number_field_tag "#{prefix}[stop_loss_price]", signal[:stop_loss_price], step: 0.01, id: "#{prefix}_stop_loss_price" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_support_price", "Support price" %>
+          <%= number_field_tag "#{prefix}[support_price]", signal[:support_price], step: 0.01, id: "#{prefix}_support_price" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_resistance_price", "Resistance price" %>
+          <%= number_field_tag "#{prefix}[resistance_price]", signal[:resistance_price], step: 0.01, id: "#{prefix}_resistance_price" %>
+        </div>
+
+        <div>
+          <%= label_tag "#{prefix}_held_days", "Held days" %>
+          <%= number_field_tag "#{prefix}[held_days]", signal[:held_days], step: 1, id: "#{prefix}_held_days" %>
+        </div>
+      </div>
+
+      <div style="margin-top: 10px;">
+        <%= label_tag "#{prefix}_signal_snapshot", "Signal snapshot" %>
+        <%= text_area_tag "#{prefix}[signal_snapshot]", signal[:signal_snapshot], rows: 3, id: "#{prefix}_signal_snapshot", style: "width: 100%; font-family: monospace;" %>
+      </div>
+    </div>
+  <% end %>
+
+  <div style="margin-top: 20px;">
+    <%= form.submit "Save Selected Signals", class: "button", style: "background-color: #2e7d32; color: white;" %>
+    <%= link_to "Back to New Signal", new_signal_recommendation_path, class: "button" %>
+  </div>
+<% end %>
+
+<script>
+function toggleAll(checked) {
+  const checkboxes = document.querySelectorAll('input[name*="[save]"]');
+  checkboxes.forEach(cb => cb.checked = checked);
+}
+</script>

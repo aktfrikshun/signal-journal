@@ -1,0 +1,125 @@
+<h1>Signal Journal Dashboard</h1>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 30px;">
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Active Recommendations</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @active_recommendations_count %></p>
+  </div>
+
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Open Trades</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @open_trades_count %></p>
+  </div>
+
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Today's New Recommendations</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @todays_recommendations_count %></p>
+  </div>
+
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Today's New Trades</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @todays_trades_count %></p>
+  </div>
+</div>
+
+<div style="border: 1px solid #ccc; padding: 16px; border-radius: 6px; margin-bottom: 30px; background: #fafafa;">
+  <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+    <div>
+      <h3 style="margin-top:0;">Analyze Today's Signals</h3>
+      <p style="margin:0 0 8px 0;"><strong><%= @todays_recommendations_count %></strong> signals are dated for today.</p>
+      <p style="margin:0; color:#666;">Decision support only. Recommendations are conservative and not financial advice.</p>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <span>Buy now: <strong><%= @todays_analysis_counts.fetch("buy_now", 0) %></strong></span>
+      <span>Watch: <strong><%= @todays_analysis_counts.fetch("watch", 0) %></strong></span>
+      <span>Skip: <strong><%= @todays_analysis_counts.fetch("skip", 0) %></strong></span>
+      <%= link_to "Run Analysis", today_signal_analysis_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+      <% if @todays_analysis_counts.values.sum.positive? %>
+        <%= link_to "Prepare Chloe Brief", today_chloe_brief_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<div style="border: 1px solid #ccc; padding: 16px; border-radius: 6px; margin-bottom: 30px; background: #f8fbff;">
+  <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+    <div>
+      <h3 style="margin-top:0;">Background Pricing Refresh</h3>
+      <p style="margin:0 0 8px 0;">
+        <span style="display:inline-block; padding:4px 8px; border-radius:999px; background:<%= pricing_refresh_color(@last_price_refresh_at, stale_symbols_remaining: @stale_symbols_remaining, queue_stats: @queue_stats) %>; color:white; font-size:12px;">
+          <%= pricing_refresh_state(@last_price_refresh_at, stale_symbols_remaining: @stale_symbols_remaining, queue_stats: @queue_stats) %>
+        </span>
+      </p>
+      <p style="margin:0 0 6px 0;">Refresh mode: <strong>manual Sidekiq fan-out</strong></p>
+      <p style="margin:0 0 6px 0;">Last successful price refresh: <strong><%= price_last_updated_timestamp_label(@last_price_refresh_at) %></strong></p>
+      <p style="margin:0;">Stale symbols remaining: <strong><%= @stale_symbols_remaining %></strong></p>
+      <% if @queue_stats.present? %>
+        <p style="margin:8px 0 0 0;">Queued: <strong><%= @queue_stats[:queued] %></strong> | Scheduled: <strong><%= @queue_stats[:scheduled] %></strong> | Retries: <strong><%= @queue_stats[:retries] %></strong></p>
+        <p style="margin:8px 0 0 0;">Workers: <strong><%= @queue_stats[:workers] %></strong> | Processes: <strong><%= @queue_stats[:processes] %></strong> | Processed: <strong><%= @queue_stats[:processed] %></strong></p>
+      <% end %>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <%= button_to "Start Price Refresh", enqueue_price_refresh_path, method: :post, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; background:white; cursor:pointer;" %>
+      <%= link_to "Export Signals Backup", export_backup_signal_recommendations_path(format: :json), style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+      <%= link_to "View Signals", signal_recommendations_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+      <%= link_to "Analyze Today", today_signal_analysis_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+      <%= link_to "Jobs", sidekiq_web_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+    </div>
+  </div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 30px;">
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Status Breakdown</h3>
+    <% @status_counts.each do |status, count| %>
+      <p><%= status.humanize %>: <%= count %></p>
+    <% end %>
+  </div>
+
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Decision Breakdown</h3>
+    <% @decision_counts.each do |decision, count| %>
+      <p><%= decision.present? ? decision.humanize : "Undecided" %>: <%= count %></p>
+    <% end %>
+  </div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px;">
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; flex: 1; min-width: 300px;">
+    <h3>Latest Recommendations</h3>
+    <ul>
+      <% @latest_recommendations.each do |rec| %>
+        <li>
+          <%= link_to rec.symbol, signal_recommendation_path(rec) %> -
+          <%= rec.decision.present? ? rec.decision.humanize : "Undecided" %> (<%= rec.status.humanize %>)
+          <small><%= rec.created_at.strftime('%m/%d %H:%M') %></small>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; flex: 1; min-width: 300px;">
+    <h3>Latest Trades</h3>
+    <ul>
+      <% @latest_trades.each do |trade| %>
+        <li>
+          <%= link_to trade.signal_recommendation.symbol, trade_path(trade) %> -
+          <%= number_to_currency(trade.entry_price) %>
+          <small><%= trade.created_at.strftime('%m/%d %H:%M') %></small>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; flex: 1; min-width: 300px;">
+    <h3>Recent Price Updates</h3>
+    <ul>
+      <% @recent_price_updates.each do |snapshot| %>
+        <li>
+          <%= snapshot.signal_recommendation.symbol %>: <%= number_to_currency(snapshot.price) %>
+          <small><%= snapshot.created_at.strftime('%m/%d %H:%M') %></small>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+</div>

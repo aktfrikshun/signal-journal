@@ -1,0 +1,47 @@
+<%= form_with model: signal_recommendation, local: true do |f| %>
+  <% if signal_recommendation.errors.any? %>
+    <div style="color: red; margin-bottom: 16px;">
+      <h2><%= pluralize(signal_recommendation.errors.count, "error") %> prohibited this signal from saving:</h2>
+      <ul>
+        <% signal_recommendation.errors.full_messages.each do |msg| %>
+          <li><%= msg %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+    <% [:symbol, :recommendation_date, :source, :signal_type, :status, :entry_score, :win_rate, :analyst_upside, :chartinglens_entry_price, :target_price, :stop_loss_price, :support_price, :resistance_price, :held_days, :personal_rating, :decision, :first_seen_at, :last_price, :latest_price_at].each do |field| %>
+      <div>
+        <%= f.label field %><br>
+        <% if field == :source %>
+          <%= f.text_field field, style: "width:100;", value: f.object.source.presence || "ChartingLens" %>
+        <% else %>
+          <%= f.text_field field, style: "width:100;" %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <div style="margin-top:12px;">
+    <%= f.label :signal_snapshot %><br>
+    <%= f.text_area :signal_snapshot, rows: 3, style: "width:100%;" %>
+  </div>
+
+  <div style="margin-top:12px;">
+    <%= f.label :thesis %><br>
+    <%= f.text_area :thesis, rows: 3, style: "width:100%;" %>
+  </div>
+
+  <div style="margin-top:12px;">
+    <%= f.label :ai_notes %><br>
+    <%= f.text_area :ai_notes, rows: 3, style: "width:100%;" %>
+  </div>
+
+  <div style="margin-top:12px;">
+    <%= f.label :decision_notes %><br>
+    <%= f.text_area :decision_notes, rows: 3, style: "width:100%;" %>
+  </div>
+
+  <div style="margin-top:16px;"><%= f.submit %></div>
+<% end %>

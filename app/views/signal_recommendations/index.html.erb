@@ -1,0 +1,77 @@
+<h1>Signal Recommendations</h1>
+
+<%= form_with url: signal_recommendations_path, method: :get, local: true do |f| %>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+    <%= f.label :symbol %>
+    <%= f.text_field :symbol, value: params[:symbol] %>
+    <%= f.label :status %>
+    <%= f.select :status, options_for_select(["", *SignalRecommendation.statuses.keys], params[:status]), include_blank: true %>
+    <%= f.label :decision %>
+    <%= f.select :decision, options_for_select(["", *SignalRecommendation.decisions.keys], params[:decision]), include_blank: true %>
+    <%= f.label :recommendation_date %>
+    <%= f.date_field :recommendation_date, value: params[:recommendation_date] %>
+    <%= f.submit "Filter" %>
+    <%= link_to "Clear", signal_recommendations_path %>
+  </div>
+<% end %>
+
+<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+  <%= link_to "New SignalRecommendation", new_signal_recommendation_path, class: "button" %>
+  <%= link_to "Analyze Today's Signals", today_signal_analysis_path, class: "button" %>
+</div>
+
+<table style="width:100%; border-collapse:collapse; margin-top:12px;">
+  <thead>
+    <tr>
+      <% header = ["Symbol", "Date", "Source", "Status", "Decision", "Entry", "Entry Price", "Target", "Stop", "Last", "Price Updated", "Actions"] %>
+      <% header.each do |h| %>
+        <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;"><%= h %></th>
+      <% end %>
+    </tr>
+  </thead>
+  <tbody>
+    <% @signal_recommendations.each do |signal| %>
+      <%
+        row_style = ""
+        if signal.needs_decision?
+          row_style = "background-color: #fff3e0;"
+        elsif signal.paper_return_pct && signal.paper_return_pct > 0
+          row_style = "background-color: #e8f5e8;"
+        end
+      %>
+      <tr style="<%= row_style %>">
+        <td style="padding:8px;">
+          <%= signal.symbol %>
+          <% if signal.needs_decision? %>
+            <span style="color: #f57c00; font-weight: bold;">⚠️</span>
+          <% end %>
+        </td>
+        <td style="padding:8px;"><%= signal.recommendation_date %></td>
+        <td style="padding:8px;"><%= signal.source %></td>
+        <td style="padding:8px;"><%= signal.status %></td>
+        <td style="padding:8px;"><%= signal.decision %></td>
+        <td style="padding:8px;"><%= signal.entry_score %></td>
+        <td style="padding:8px;"><%= signal.chartinglens_entry_price %></td>
+        <td style="padding:8px;"><%= signal.target_price %></td>
+        <td style="padding:8px;"><%= signal.stop_loss_price %></td>
+        <td style="padding:8px;">
+          <%= signal.last_price %>
+          <% if signal.paper_return_pct %>
+            <br><small style="color: <%= signal.paper_return_pct > 0 ? '#2e7d32' : '#d32f2f' %>">
+              (<%= number_to_percentage(signal.paper_return_pct, precision: 1) %>)
+            </small>
+          <% end %>
+        </td>
+        <td style="padding:8px;">
+          <small><%= price_last_updated_label(signal) %></small>
+        </td>
+        <td style="padding:8px;">
+          <%= link_to "View", signal_recommendation_path(signal) %> |
+          <%= link_to "Edit", edit_signal_recommendation_path(signal) %> |
+          <%= button_to "Fetch Latest Pricing", fetch_latest_price_signal_recommendation_path(signal), method: :post, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
+          <%= button_to "Delete", signal_recommendation_path(signal), method: :delete, form: { style: "display:inline;" }, data: { turbo_confirm: "Are you sure?" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

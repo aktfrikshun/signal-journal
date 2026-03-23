@@ -1,0 +1,86 @@
+<h1>Analyze Today's Signals</h1>
+
+<div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #1976d2; background: #f5f9ff;">
+  This analysis is for decision support only and is not financial advice.
+</div>
+
+<% if @quote_quality_banner.present? %>
+  <div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid <%= @quote_quality_banner[:status] == "suspect" ? "#d32f2f" : "#f57c00" %>; background: #fff8e1;">
+    <strong>Quote refresh warning:</strong>
+    <%= @quote_quality_banner[:warnings].join(" ") %>
+  </div>
+<% end %>
+
+<% if @analysis_stale %>
+  <div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #f57c00; background: #fff8e1;">
+    <strong>Saved analysis is out of date.</strong>
+    <%= @stale_analysis_count %> signal<%= "s" unless @stale_analysis_count == 1 %> received newer prices after the last analysis run.
+    Re-run analysis to refresh recommendations using current pricing.
+  </div>
+<% end %>
+
+<% if @todays_signals.empty? %>
+  <p>No signals imported for today yet.</p>
+  <div style="display:flex; gap:12px; flex-wrap:wrap;">
+    <%= link_to "Import New Signals", new_signal_recommendation_path, class: "button" %>
+    <%= link_to "View All Signals", signal_recommendations_path, class: "button" %>
+  </div>
+<% else %>
+  <div style="display:flex; justify-content:space-between; gap:20px; align-items:flex-start; flex-wrap:wrap; margin-bottom:24px;">
+    <div>
+      <p style="margin:0 0 8px 0;"><strong><%= @todays_signals.size %> signals</strong> are available for today.</p>
+      <p style="margin:0 0 8px 0; color:#555;">Background pricing refresh updates up to 8 stale symbols every 15 minutes.</p>
+      <% if @stale_signal_count.positive? %>
+        <p style="margin:0 0 8px 0; color:#b26a00;"><%= @stale_signal_count %> today's signals still need a fresh price update.</p>
+      <% end %>
+      <% if @has_recent_analysis %>
+        <p style="margin:0; color:#2e7d32;">Analysis is available for <%= Date.current.strftime("%B %-d, %Y") %>.</p>
+        <% if @analysis_run_at.present? %>
+          <p style="margin:8px 0 0 0; color:#555;">Last analysis run: <strong><%= price_last_updated_timestamp_label(@analysis_run_at) %></strong></p>
+        <% end %>
+        <% if @latest_price_update_at.present? %>
+          <p style="margin:8px 0 0 0; color:#555;">Latest stored price update: <strong><%= price_last_updated_timestamp_label(@latest_price_update_at) %></strong></p>
+        <% end %>
+      <% else %>
+        <p style="margin:0; color:#b26a00;">No saved analysis yet for today.</p>
+      <% end %>
+    </div>
+
+    <%= form_with url: run_today_signal_analysis_path, method: :post, local: true do |f| %>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
+        <% if @has_recent_analysis %>
+          <%= link_to "Prepare Chloe Brief", today_chloe_brief_path, style: "padding:10px 14px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+        <% end %>
+        <%= f.submit(@has_recent_analysis ? "Re-run Analysis With Current Prices" : "Analyze Today's Signals", data: { disable_with: "Running analysis..." }, style: "padding:10px 14px; background:#1976d2; color:white; border:none; border-radius:4px; cursor:pointer;") %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @todays_analyses.any? %>
+    <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px;">
+      <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Best candidates: <strong><%= @analysis_counts.fetch("buy_now", 0) %></strong></div>
+      <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Worth watching: <strong><%= @analysis_counts.fetch("watch", 0) %></strong></div>
+      <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Pass for now: <strong><%= @analysis_counts.fetch("skip", 0) %></strong></div>
+    </div>
+
+    <% if @quote_source_summary.present? %>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px;">
+        <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Real quotes: <strong><%= @quote_source_summary[:real_pct] %>%</strong> (<%= @quote_source_summary[:real_count] %>/<%= @quote_source_summary[:total] %>)</div>
+        <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Fallback quotes: <strong><%= @quote_source_summary[:fallback_pct] %>%</strong> (<%= @quote_source_summary[:fallback_count] %>/<%= @quote_source_summary[:total] %>)</div>
+        <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Providers: <strong><%= @quote_source_summary[:provider_counts].map { |provider, count| "#{provider}: #{count}" }.join(", ") %></strong></div>
+      </div>
+    <% end %>
+
+    <% analysis_sections(@todays_analyses).each do |title, analyses| %>
+      <% next if analyses.empty? %>
+      <section style="margin-bottom: 30px;">
+        <h2 style="margin-bottom:14px; padding-bottom:10px; border-bottom:2px solid <%= analysis_section_accent(title) %>;"><%= title %> (<%= analyses.size %>)</h2>
+        <% analyses.sort_by { |analysis| -analysis.ranking_score.to_f }.each do |analysis| %>
+          <%= render "analysis_card", analysis: analysis %>
+        <% end %>
+      </section>
+    <% end %>
+  <% else %>
+    <p>Run analysis to generate conservative recommendations for today's imported signals.</p>
+  <% end %>
+<% end %>

@@ -1,0 +1,88 @@
+<h1>Prepare Chloe Brief</h1>
+
+<div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #1976d2; background: #f5f9ff;">
+  Rails remains the source of truth for prices, scoring, and tracking. Chloe is the explanation and judgment layer after you paste this brief.
+</div>
+
+<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
+  <%= link_to "Back to Analyze Today", today_signal_analysis_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+  <% if @todays_analyses.any? %>
+    <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('chloe-brief-text').value)" style="padding:8px 12px; border:1px solid #1976d2; background:#1976d2; color:white; border-radius:4px; cursor:pointer;">Copy Brief</button>
+  <% end %>
+</div>
+
+<% if @todays_analyses.empty? %>
+  <p>No saved analysis exists for today yet. Run Analyze Today first, then return here to prepare the brief.</p>
+<% else %>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Signals analyzed: <strong><%= @brief_summary[:total_signals] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Buy now: <strong><%= @brief_summary[:buy_now_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Watch: <strong><%= @brief_summary[:watch_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Skip: <strong><%= @brief_summary[:skip_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Real quotes: <strong><%= @brief_summary[:real_quote_count] %>/<%= @brief_summary[:total_signals] %></strong></div>
+  </div>
+
+  <div style="margin-bottom:24px;">
+    <strong>Copy for Chloe</strong>
+    <p style="margin:6px 0 10px 0; color:#555;">Paste this into Chloe and ask for ranking, explanation, and recommendation framing.</p>
+    <textarea id="chloe-brief-text" readonly style="width:100%; min-height:420px; padding:12px; border:1px solid #ccc; border-radius:6px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; line-height:1.5;"><%= @brief_text %></textarea>
+  </div>
+
+  <div style="margin-bottom:24px; padding:12px; background:#fafafa; border-left:3px solid #1976d2;">
+    <strong>Suggested prompt for Chloe</strong>
+    <p style="margin:8px 0 0 0;">Please rank the best candidates for action, explain why each is attractive or risky, and separate watch-only names from any potential action candidates.</p>
+  </div>
+
+  <div style="margin-bottom:20px;">
+    <strong>Preview</strong>
+    <p style="margin:6px 0 0 0; color:#555;">This preview mirrors the exported brief but keeps the top candidates easier to scan in-app.</p>
+  </div>
+
+  <% @brief_preview.each_with_index do |row, index| %>
+    <div style="border:1px solid #ddd; border-radius:6px; padding:14px; margin-bottom:14px; background:#fafafa;">
+      <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+        <div>
+          <strong><%= index + 1 %>. <%= row[:symbol] %></strong>
+          <p style="margin:6px 0 0 0;"><strong>Recommendation:</strong> <%= row[:recommendation] %> | <strong>Confidence:</strong> <%= row[:confidence] %></p>
+        </div>
+        <div style="text-align:right;">
+          <div><strong>Deterministic:</strong> <%= row[:deterministic_score] || "n/a" %></div>
+          <div><strong>Momentum:</strong> <%= row[:momentum_score] || "n/a" %></div>
+          <div><strong>Breakout:</strong> <%= row[:breakout_score] || "n/a" %></div>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; font-size:14px; margin-bottom:10px;">
+        <div><strong>Entry score:</strong> <%= row[:entry_score] || "n/a" %></div>
+        <div><strong>Win rate:</strong> <%= row[:win_rate].present? ? number_to_percentage(row[:win_rate], precision: 1) : "n/a" %></div>
+        <div><strong>Entry/current:</strong> <%= row[:entry_price].present? ? number_to_currency(row[:entry_price]) : "n/a" %> / <%= row[:current_price].present? ? number_to_currency(row[:current_price]) : "n/a" %></div>
+        <div><strong>Target/stop:</strong> <%= row[:target_price].present? ? number_to_currency(row[:target_price]) : "n/a" %> / <%= row[:stop_price].present? ? number_to_currency(row[:stop_price]) : "n/a" %></div>
+        <div><strong>Reward/risk:</strong> <%= row[:reward_risk_ratio].present? ? "#{number_with_precision(row[:reward_risk_ratio], precision: 2)}x" : "n/a" %></div>
+        <div><strong>Open trade:</strong> <%= row[:open_trade] ? "yes" : "no" %></div>
+        <div><strong>Quote quality:</strong> <%= row[:quote_quality] || "ok" %></div>
+      </div>
+
+      <p style="margin:0 0 8px 0;"><strong>Summary:</strong> <%= row[:summary] %></p>
+      <p style="margin:0 0 8px 0;"><strong>Good reasons:</strong> <%= row[:good_reasons].presence&.join("; ") || "n/a" %></p>
+      <p style="margin:0 0 8px 0;"><strong>Risks:</strong> <%= row[:bad_reasons].presence&.join("; ") || "n/a" %></p>
+      <p style="margin:0;"><strong>What to watch:</strong> <%= row[:what_to_watch].presence&.join("; ") || "n/a" %></p>
+    </div>
+  <% end %>
+
+  <% if @excluded_summary.values.any?(&:positive?) %>
+    <div style="padding:12px; border:1px solid #ddd; border-radius:6px; background:#fff8e1;">
+      <strong>Excluded by default</strong>
+      <ul style="margin:8px 0 0 18px;">
+        <% if @excluded_summary[:fallback_or_suspect_count].positive? %>
+          <li><%= @excluded_summary[:fallback_or_suspect_count] %> quote fallback or suspect rows</li>
+        <% end %>
+        <% if @excluded_summary[:incomplete_count].positive? %>
+          <li><%= @excluded_summary[:incomplete_count] %> incomplete-data rows</li>
+        <% end %>
+        <% if @excluded_summary[:weak_skip_count].positive? %>
+          <li><%= @excluded_summary[:weak_skip_count] %> weak-edge skips to keep the brief concise</li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+<% end %>
