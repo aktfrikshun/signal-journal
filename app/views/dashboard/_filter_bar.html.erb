@@ -1,0 +1,38 @@
+<%= form_with url: root_path, method: :get, local: true do |f| %>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:14px; border:1px solid #ddd; border-radius:8px; background:#fafafa;">
+    <div>
+      <%= f.label :analysis_date, "Analysis date" %><br>
+      <%= f.date_field :analysis_date, value: dashboard.filters[:analysis_date] %>
+    </div>
+    <div>
+      <%= f.label :strategy_group %><br>
+      <%= f.select :strategy_group, options_for_select(dashboard.filter_options[:strategy_groups].map { |value| [value.humanize, value] }, dashboard.filters[:strategy_group]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :strategy_type %><br>
+      <%= f.select :strategy_type, options_for_select(dashboard.filter_options[:strategy_types].map { |value| [value.humanize, value] }, dashboard.filters[:strategy_type]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :theme %><br>
+      <%= f.select :theme, options_for_select(dashboard.filter_options[:themes].map { |value| [value.humanize, value] }, dashboard.filters[:theme]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :source %><br>
+      <%= f.select :source, options_for_select(dashboard.filter_options[:sources], dashboard.filters[:source]), include_blank: true %>
+    </div>
+    <div style="display:flex; align-items:flex-end; gap:10px;">
+      <%= f.submit "Apply", style: "padding:8px 12px;" %>
+      <%= link_to "Clear", root_path, style: "padding:8px 12px; border:1px solid #ccc; border-radius:4px; text-decoration:none;" %>
+    </div>
+  </div>
+<% end %>
+
+<% if dashboard.filter_chip_values.any? %>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;">
+    <% dashboard.filter_chip_values.each do |key, value| %>
+      <span style="padding:4px 10px; border-radius:999px; background:#eef3ff; color:#24427a; font-size:12px;">
+        <strong><%= key.to_s.humanize %>:</strong> <%= value.to_s.humanize %>
+      </span>
+    <% end %>
+  </div>
+<% end %>

@@ -10,10 +10,13 @@ class SignalAnalysisController < ApplicationController
     @stale_analysis_count = stale_analysis_count(@todays_signals, @todays_analyses)
     @analysis_stale = @stale_analysis_count.positive?
     @analysis_counts = @todays_analyses.group_by(&:recommendation).transform_values(&:count)
+    @starter_candidate_count = @todays_analyses.count(&:starter_candidate?)
     @current_quote_quality_summary = quote_quality_summary_for_existing_prices(@todays_signals)
     @quote_quality_banner = build_quote_quality_banner(@current_quote_quality_summary, analysis_stale: @analysis_stale)
     @quote_source_summary = build_quote_source_summary(@todays_signals)
     @stale_signal_count = stale_signal_count(@todays_signals)
+    @strategy_counts = @todays_signals.unscope(:order).group(:strategy_type).count
+    @theme_counts = @todays_signals.unscope(:order).group(:theme).count
   end
 
   def run_today
@@ -47,11 +50,17 @@ class SignalAnalysisController < ApplicationController
   end
 
   def chloe_brief
-    @todays_analyses = SignalAnalysis.for_date(Date.current).includes(:signal_recommendation).order(ranking_score: :desc)
-    @brief_builder = Signals::ChloeBriefBuilder.new(analyses: @todays_analyses)
+    @todays_analyses = filtered_brief_scope
+    @brief_title = brief_title
+    @brief_builder = Signals::ChloeBriefBuilder.new(
+      analyses: @todays_analyses,
+      title: @brief_title,
+      prompt_focus: brief_prompt_focus
+    )
     @brief_text = @brief_builder.to_text
     @brief_preview = @brief_builder.preview_rows
     @brief_summary = @brief_builder.summary
+    @brief_intelligence = @brief_builder.structured_payload
     @excluded_summary = @brief_builder.excluded_summary
   end
 
@@ -63,15 +72,69 @@ class SignalAnalysisController < ApplicationController
       .order(:symbol)
   end
 
+  def filtered_brief_scope
+    scope = SignalAnalysis.for_date(Date.current).includes(:signal_recommendation).order(ranking_score: :desc)
+    scope = scope.where(theme: params[:theme]) if params[:theme].present?
+    scope = scope.by_strategy_group(params[:strategy_group]) if params[:strategy_group].present?
+
+    case params[:brief]
+    when "today_breakout"
+      scope.where(strategy_type: [nil, "breakout_trade"])
+    when "compounders"
+      scope.where(strategy_type: %w[trend_compounder dividend_compounder])
+    when "dividend_power_demand"
+      scope.where(strategy_type: "dividend_compounder", theme: "power_demand")
+    else
+      scope
+    end
+  end
+
+  def brief_title
+    return "#{params[:theme].to_s.humanize} Theme Chloe Brief" if params[:theme].present?
+
+    case params[:brief]
+    when "today_breakout"
+      "Today's Breakout Chloe Brief"
+    when "compounders"
+      "Compounder Chloe Brief"
+    when "dividend_power_demand"
+      "Dividend + Power Demand Chloe Brief"
+    else
+      "Today's Breakout Chloe Brief"
+    end
+  end
+
+  def brief_prompt_focus
+    return "Rank the most compelling names in this theme, explain which fit the theme cleanly, and separate durable compounders from speculative watchlist names." if params[:theme].present?
+
+    case params[:brief]
+    when "compounders"
+      "Rank the best compounders to accumulate, explain trend durability, and flag which names are watch-only versus strong long-term candidates."
+    when "dividend_power_demand"
+      "Rank the strongest dividend names tied to power demand, explain payout durability plus theme fit, and identify which names look most resilient."
+    else
+      "Please rank the best candidates for action, explain why each is attractive or risky, and separate watch-only names from any potential action candidates."
+    end
+  end
+
   def persist_results!(analyzed_signals)
     SignalAnalysis.transaction do
       SignalAnalysis.for_date(Date.current).where(signal_recommendation_id: analyzed_signals.map { |row| row[:signal_recommendation_id] }).delete_all
 
       analyzed_signals.each do |analysis_data|
+        recommendation = SignalRecommendation.find(analysis_data[:signal_recommendation_id])
+        recommendation.update!(
+          breakout_trade_score: analysis_data[:breakout_score]&.round,
+          compounder_score: analysis_data[:compounder_score]&.round,
+          theme_alignment_score: analysis_data[:theme_alignment_score]&.round
+        )
+
         SignalAnalysis.create!(
           signal_recommendation_id: analysis_data[:signal_recommendation_id],
           analysis_date: Date.current,
           source: analysis_data[:source] || "rules",
+          strategy_type: analysis_data[:strategy_type],
+          theme: analysis_data[:theme],
           ai_model_name: analysis_data[:ai_model_name],
           recommendation: analysis_data[:recommendation],
           confidence: analysis_data[:confidence],
@@ -79,7 +142,14 @@ class SignalAnalysisController < ApplicationController
           ranking_score: analysis_data[:ranking_score] || analysis_data[:deterministic_score],
           momentum_score: analysis_data[:momentum_score],
           breakout_score: analysis_data[:breakout_score],
+          pre_breakout_score: analysis_data[:pre_breakout_score],
+          compounder_score: analysis_data[:compounder_score],
+          theme_alignment_score: analysis_data[:theme_alignment_score],
           buy_now_eligible: analysis_data[:buy_now_eligible] || false,
+          starter_candidate: analysis_data[:starter_candidate] || false,
+          starter_candidate_reasons: serialize_text_list(analysis_data[:starter_candidate_reasons]),
+          entry_timing: analysis_data[:entry_timing],
+          analysis_stage: analysis_data[:analysis_stage],
           reward_risk_ratio: analysis_data[:reward_risk_ratio],
           paper_return_pct: analysis_data[:paper_return_pct],
           summary: analysis_data[:summary],
@@ -199,7 +269,7 @@ class SignalAnalysisController < ApplicationController
   end
 
   def stale_signal_count(signals)
-    signals.count { |signal| signal.latest_price_at.blank? || signal.latest_price_at.to_date < Date.current }
+    signals.count { |signal| stale_signal?(signal) }
   end
 
   def stale_analysis_count(signals, analyses)
@@ -213,8 +283,22 @@ class SignalAnalysisController < ApplicationController
   end
 
   def inferred_quote_quality(signal)
+    return "fallback" if latest_snapshot_uses_fallback?(signal)
     return "warning" if signal.latest_price_at.blank? || signal.latest_price_at.to_date < Date.current
 
     "ok"
+  end
+
+  def stale_signal?(signal)
+    signal.latest_price_at.blank? ||
+      signal.latest_price_at.to_date < Date.current ||
+      latest_snapshot_uses_fallback?(signal)
+  end
+
+  def latest_snapshot_uses_fallback?(signal)
+    snapshot = signal.price_snapshots.max_by(&:created_at)
+    snapshot&.fallback_used ||
+      snapshot&.provider.to_s == "stub" ||
+      snapshot&.quote_quality.to_s == "fallback"
   end
 end

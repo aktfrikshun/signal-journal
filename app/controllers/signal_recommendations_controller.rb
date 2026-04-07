@@ -2,13 +2,25 @@ class SignalRecommendationsController < ApplicationController
   before_action :set_signal_recommendation, only: %i[show edit update destroy mark_buy mark_watch mark_skip fetch_latest_price]
 
   def index
-    @signal_recommendations = SignalRecommendation.order(recommendation_date: :desc)
+    @signal_recommendations = SignalRecommendation.order(recommendation_date: :desc, created_at: :desc)
 
     if params[:status].present?
       @signal_recommendations = @signal_recommendations.where(status: params[:status])
     end
     if params[:decision].present?
       @signal_recommendations = @signal_recommendations.where(decision: params[:decision])
+    end
+    if params[:strategy_type].present?
+      @signal_recommendations = @signal_recommendations.where(strategy_type: params[:strategy_type])
+    end
+    if params[:strategy_group].present?
+      @signal_recommendations = @signal_recommendations.by_strategy_group(params[:strategy_group])
+    end
+    if params[:theme].present?
+      @signal_recommendations = @signal_recommendations.where(theme: params[:theme])
+    end
+    if params[:source].present?
+      @signal_recommendations = @signal_recommendations.where(source: params[:source])
     end
     if params[:symbol].present?
       @signal_recommendations = @signal_recommendations.where("symbol ILIKE ?", "%#{params[:symbol].strip}%")
@@ -53,7 +65,9 @@ class SignalRecommendationsController < ApplicationController
       # Single signal - use existing flow
       @signal_recommendation = SignalRecommendation.new(
         recommendation_date: Date.current,
-        signal_snapshot: raw_text
+        signal_snapshot: raw_text,
+        source: "ChartingLens",
+        strategy_type: "breakout_trade"
       )
       @signal_recommendation.assign_attributes(@parsed_signals.first)
 
@@ -66,6 +80,9 @@ class SignalRecommendationsController < ApplicationController
         # Set defaults for batch review
         signal[:recommendation_date] ||= Date.current
         signal[:source] ||= "ChartingLens"
+        signal[:strategy_type] ||= "breakout_trade"
+        signal[:theme] ||= "general"
+        signal[:sub_theme] ||= "unknown"
         signal[:status] ||= "new"
         signal[:save] = true # Default to save
       end
@@ -177,6 +194,15 @@ class SignalRecommendationsController < ApplicationController
       :recommendation_date,
       :source,
       :signal_type,
+      :strategy_type,
+      :theme,
+      :sub_theme,
+      :asset_intensity_score,
+      :dividend_yield,
+      :dividend_growth_years,
+      :compounder_score,
+      :breakout_trade_score,
+      :theme_alignment_score,
       :status,
       :entry_score,
       :win_rate,

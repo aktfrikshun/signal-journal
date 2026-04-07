@@ -1,0 +1,16 @@
+<% if themes.any? %>
+  <ul style="margin:0; padding-left:18px;">
+    <% themes.each do |theme| %>
+      <li style="margin-bottom:8px;">
+        <strong><%= theme_label(theme[:theme]) %></strong>
+        <small>
+          <%= theme[:signals_count] %> names,
+          avg score <%= number_with_precision(theme[:average_ranking_score], precision: 1) %>,
+          top <%= number_with_precision(theme[:top_ranking_score], precision: 1) %>
+        </small>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p style="margin:0; color:#555;">No non-general theme leadership surfaced for these filters.</p>
+<% end %>

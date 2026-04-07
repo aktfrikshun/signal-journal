@@ -22,14 +22,95 @@
   Pricing last updated: <%= price_last_updated_label(@signal_recommendation) %>
 </div>
 
+<% latest_analysis = @signal_recommendation.latest_analysis_for %>
+<% if latest_analysis.present? %>
+  <div style="background: #eef7ee; color: #1b5e20; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
+    Latest analysis: <%= latest_analysis.display_recommendation.humanize %> | score <%= number_with_precision(latest_analysis.ranking_score, precision: 0) %>
+  </div>
+<% end %>
+
+<%
+  missed_review = nil
+  if @signal_recommendation.respond_to?(:not_acted_on?) && @signal_recommendation.not_acted_on?
+    review_result = Review::MissedWinnerClassifier.call(signal_recommendation: @signal_recommendation, analysis: latest_analysis, window_days: 14)
+    missed_review = review_result if review_result.dig(:metrics, :max_gain_seen_pct).to_f >= Review::MissedWinnerClassifier::WINNER_THRESHOLD_PCT ||
+      review_result.dig(:metrics, :current_return_pct).to_f >= Review::MissedWinnerClassifier::WINNER_THRESHOLD_PCT
+  end
+%>
+
 <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px;">
-  <% @signal_recommendation.attributes.except('id', 'created_at', 'updated_at').each do |field,value| %>
+  <% @signal_recommendation.attributes.except("id", "created_at", "updated_at").each do |field, value| %>
     <div style="border:1px solid #eee; padding:8px; background:#fafafa;">
       <strong><%= field.humanize %>:</strong>
       <div><%= value %></div>
     </div>
   <% end %>
 </div>
+
+<% if latest_analysis.present? %>
+  <h2>Current Analysis View</h2>
+  <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:20px;">
+    <% if signal_recommendation_supports_extended_fields?(@signal_recommendation) %>
+      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+        <strong>Strategy type</strong>
+        <div><%= strategy_type_label(latest_analysis.strategy_type || signal_attribute_value(@signal_recommendation, :strategy_type)) %></div>
+      </div>
+      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+        <strong>Theme</strong>
+        <div><%= theme_label(latest_analysis.theme || signal_attribute_value(@signal_recommendation, :theme)) %> / <%= theme_label(signal_attribute_value(@signal_recommendation, :sub_theme)) %></div>
+      </div>
+      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+        <strong>Theme alignment</strong>
+        <div><%= latest_analysis.theme_alignment_score || signal_attribute_value(@signal_recommendation, :theme_alignment_score) || "—" %></div>
+      </div>
+      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+        <strong>Compounder score</strong>
+        <div><%= latest_analysis.compounder_score || signal_attribute_value(@signal_recommendation, :compounder_score) || "—" %></div>
+      </div>
+    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+      <strong>Breakout score</strong>
+      <div><%= latest_analysis.breakout_score || signal_attribute_value(@signal_recommendation, :breakout_trade_score) || "—" %></div>
+    </div>
+    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+      <strong>Pre-breakout score</strong>
+      <div><%= latest_analysis.pre_breakout_score || "—" %></div>
+    </div>
+    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+      <strong>Starter candidate</strong>
+      <div><%= latest_analysis.starter_candidate? ? "Yes" : "No" %></div>
+    </div>
+    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+      <strong>Entry timing</strong>
+      <div><%= latest_analysis.entry_timing.present? ? latest_analysis.entry_timing.humanize : "—" %></div>
+    </div>
+    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
+      <strong>Dividend metrics</strong>
+      <div>Yield: <%= signal_attribute_value(@signal_recommendation, :dividend_yield).present? ? number_to_percentage(signal_attribute_value(@signal_recommendation, :dividend_yield), precision: 2) : "—" %></div>
+      <div>Growth years: <%= signal_attribute_value(@signal_recommendation, :dividend_growth_years) || "—" %></div>
+    </div>
+    <% end %>
+  </div>
+
+  <div style="padding:12px; margin-bottom:20px; background:#fafafa; border-left:3px solid #1976d2;">
+    <strong>Interpretation</strong>
+    <p style="margin:8px 0 0 0;"><%= latest_analysis.summary %></p>
+  </div>
+  <% if latest_analysis.starter_candidate? && latest_analysis.starter_candidate_reasons_list.any? %>
+    <div style="padding:12px; margin-bottom:20px; background:#fff8e1; border-left:3px solid #f57c00;">
+      <strong>Starter candidate reasons</strong>
+      <p style="margin:8px 0 0 0;"><%= latest_analysis.starter_candidate_reasons_list.join("; ") %></p>
+    </div>
+  <% end %>
+<% end %>
+
+<% if missed_review.present? %>
+  <h2>Missed Opportunity Review</h2>
+  <div style="padding:12px; margin-bottom:20px; background:#fff8e1; border-left:3px solid #f57c00;">
+    <p style="margin:0 0 8px 0;"><strong>Classification:</strong> <%= missed_review[:classification].to_s.humanize %> (<%= missed_review[:confidence].to_s.humanize %> confidence)</p>
+    <p style="margin:0 0 8px 0;"><strong>Max gain seen:</strong> <%= missed_review[:metrics][:max_gain_seen_pct].present? ? number_to_percentage(missed_review[:metrics][:max_gain_seen_pct], precision: 2) : "n/a" %></p>
+    <p style="margin:0;"><strong>Reasons:</strong> <%= missed_review[:classification_reasons].join("; ") %></p>
+  </div>
+<% end %>
 
 <h2>Actions</h2>
 <%= link_to "Edit", edit_signal_recommendation_path(@signal_recommendation) %> |

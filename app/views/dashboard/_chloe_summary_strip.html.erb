@@ -1,0 +1,21 @@
+<div style="border:1px solid #ddd; border-radius:8px; padding:16px; margin-bottom:24px; background:#fffdf7;">
+  <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+    <div>
+      <h3 style="margin-top:0;">Chloe Summary</h3>
+      <p style="margin:0; color:#555;">Rails remains the source of truth. Chloe consumes this summary after analysis is saved.</p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <%= link_to "Today's Brief", today_chloe_brief_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+      <%= link_to "Compounders Brief", compounders_chloe_brief_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+    </div>
+  </div>
+
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:14px;">
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Signals analyzed: <strong><%= dashboard.chloe_summary[:total_signals] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Buy now: <strong><%= dashboard.chloe_summary[:buy_now_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Starter candidates: <strong><%= dashboard.chloe_summary[:starter_candidate_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Watch: <strong><%= dashboard.chloe_summary[:watch_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Skip: <strong><%= dashboard.chloe_summary[:skip_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Strategy groups: <strong><%= dashboard.chloe_summary[:strategy_group_counts].map { |group, count| "#{group.to_s.humanize}: #{count}" }.join(", ").presence || "n/a" %></strong></div>
+  </div>
+</div>

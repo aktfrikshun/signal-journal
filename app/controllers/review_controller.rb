@@ -32,5 +32,31 @@ class ReviewController < ApplicationController
       end
 
     @recommendations_needing_attention = SignalRecommendation.active.select(&:needs_decision?)
+    @strategy_groups = SignalRecommendation.order(recommendation_date: :desc).group_by(&:strategy_type)
+    @theme_groups = SignalRecommendation.where.not(theme: [nil, "general"]).order(recommendation_date: :desc).group_by(&:theme)
+  end
+
+  def missed_winners
+    @report = Review::MissedWinnersReport.call(
+      days: params[:days],
+      strategy_type: params[:strategy_type],
+      theme: params[:theme],
+      source: params[:source]
+    )
+    @summary = @report[:summary]
+    @grouped_rows = @report[:grouped_rows]
+    @rows = @report[:rows]
+  end
+
+  def system_tuning
+    @report = Review::SystemTuningSuggester.call(
+      days: params[:days],
+      strategy_type: params[:strategy_type],
+      theme: params[:theme],
+      source: params[:source]
+    )
+    @summary = @report[:summary]
+    @suggestions = @report[:suggestions]
+    @supporting_evidence = @report[:supporting_evidence]
   end
 end

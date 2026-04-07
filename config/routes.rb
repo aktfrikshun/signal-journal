@@ -41,7 +41,12 @@ Rails.application.routes.draw do
   end
 
   get "review", to: "review#index", as: :review
+  get "review/missed_winners", to: "review#missed_winners", as: :review_missed_winners
+  get "review/system_tuning", to: "review#system_tuning", as: :review_system_tuning
   get "analysis/today", to: "signal_analysis#today", as: :today_signal_analysis
-  get "analysis/today/chloe_brief", to: "signal_analysis#chloe_brief", as: :today_chloe_brief
+  get "analysis/today/chloe_brief", to: "signal_analysis#chloe_brief", defaults: { brief: "today_breakout" }, as: :today_chloe_brief
+  get "analysis/theme_chloe_brief", to: "signal_analysis#chloe_brief", as: :theme_chloe_brief
+  get "analysis/compounders_chloe_brief", to: "signal_analysis#chloe_brief", defaults: { brief: "compounders" }, as: :compounders_chloe_brief
+  get "analysis/dividend_power_demand_chloe_brief", to: "signal_analysis#chloe_brief", defaults: { brief: "dividend_power_demand" }, as: :dividend_power_demand_chloe_brief
   post "analysis/today/run", to: "signal_analysis#run_today", as: :run_today_signal_analysis
 end

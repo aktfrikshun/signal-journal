@@ -38,7 +38,6 @@ class DashboardFlowTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match "Background Pricing Refresh", response.body
-    assert_match "Refresh mode: <strong>manual Sidekiq fan-out</strong>", response.body
     assert_match "Last successful price refresh:", response.body
     assert_match "Stale symbols remaining:", response.body
     assert_match "Start Price Refresh", response.body
@@ -88,6 +87,73 @@ class DashboardFlowTest < ActionDispatch::IntegrationTest
     get root_path
 
     assert_response :success
-    assert_match "Prepare Chloe Brief", response.body
+    assert_match "Chloe Summary", response.body
+    assert_match "Today&#39;s Brief", response.body
+    assert_match "Top Opportunities", response.body
+    assert_match "Full Signal Table", response.body
+  end
+
+  test "dashboard filters signals by strategy group" do
+    trade_signal = SignalRecommendation.create!(
+      symbol: "EXE",
+      source: "ChartingLens",
+      recommendation_date: Date.current,
+      status: "new",
+      strategy_type: "breakout_trade",
+      last_price: 101,
+      latest_price_at: Time.current
+    )
+    compounder_signal = SignalRecommendation.create!(
+      symbol: "PWR",
+      source: "ThemeWatch",
+      recommendation_date: Date.current,
+      status: "new",
+      strategy_type: "trend_compounder",
+      theme: "grid_infrastructure",
+      last_price: 155,
+      latest_price_at: Time.current
+    )
+
+    SignalAnalysis.create!(
+      signal_recommendation: trade_signal,
+      analysis_date: Date.current,
+      source: "rules",
+      strategy_type: "breakout_trade",
+      theme: "general",
+      recommendation: "buy_now",
+      confidence: "high",
+      deterministic_score: 81,
+      ranking_score: 81,
+      entry_timing: "optimal",
+      summary: "Breakout setup",
+      good_reasons: [].to_json,
+      bad_reasons: [].to_json,
+      what_to_watch: [].to_json,
+      metadata: { quote_quality: "ok" }.to_json
+    )
+    SignalAnalysis.create!(
+      signal_recommendation: compounder_signal,
+      analysis_date: Date.current,
+      source: "rules",
+      strategy_type: "trend_compounder",
+      theme: "grid_infrastructure",
+      recommendation: "watch",
+      confidence: "high",
+      deterministic_score: 73,
+      ranking_score: 73,
+      entry_timing: "optimal",
+      summary: "Compounder setup",
+      good_reasons: [].to_json,
+      bad_reasons: [].to_json,
+      what_to_watch: [].to_json,
+      metadata: { quote_quality: "ok" }.to_json
+    )
+
+    get root_path(strategy_group: "trade_setup")
+
+    assert_response :success
+    assert_match "EXE", response.body
+    refute_match "PWR", response.body
+    assert_match "Strategy group:</strong> Trade setup", response.body
   end
 end

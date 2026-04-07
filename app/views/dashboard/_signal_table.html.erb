@@ -1,0 +1,38 @@
+<div style="border:1px solid #ddd; border-radius:8px; padding:16px; background:white;">
+  <h2 style="margin-top:0;">Full Signal Table</h2>
+  <% if dashboard.any_analysis? %>
+    <div style="overflow-x:auto;">
+      <table style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr>
+            <% ["Symbol", "Group", "Strategy", "Theme", "Source", "Display", "Confidence", "Score", "Entry Timing", "Starter", "Price Updated"].each do |heading| %>
+              <th style="border-bottom:1px solid #ddd; text-align:left; padding:8px;"><%= heading %></th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody>
+          <% dashboard.full_signal_rows.each do |analysis| %>
+            <% recommendation = analysis.signal_recommendation %>
+            <tr>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;">
+                <%= link_to recommendation.symbol, signal_recommendation_path(recommendation) %>
+              </td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= strategy_group_label(analysis.strategy_group) %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= strategy_type_label(analysis.strategy_type || recommendation.strategy_type) %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= theme_label(analysis.theme || recommendation.theme) %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= source_label(recommendation.source) %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= analysis_display_recommendation(analysis) %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0; color:<%= confidence_color(analysis.confidence) %>;"><%= analysis.confidence.to_s.humanize %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= number_with_precision(analysis.ranking_score, precision: 0) %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= analysis.entry_timing.to_s.humanize.presence || "—" %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= analysis.starter_candidate? ? "Yes" : "No" %></td>
+              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><small><%= price_last_updated_label(recommendation) %></small></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p style="margin:0; color:#555;">No saved analyses match the current dashboard filters.</p>
+  <% end %>
+</div>

@@ -5,9 +5,17 @@
     <%= f.label :symbol %>
     <%= f.text_field :symbol, value: params[:symbol] %>
     <%= f.label :status %>
-    <%= f.select :status, options_for_select(["", *SignalRecommendation.statuses.keys], params[:status]), include_blank: true %>
+    <%= f.select :status, options_for_select(SignalRecommendation.statuses.keys.map { |value| [value.humanize, value] }, params[:status]), include_blank: true %>
     <%= f.label :decision %>
-    <%= f.select :decision, options_for_select(["", *SignalRecommendation.decisions.keys], params[:decision]), include_blank: true %>
+    <%= f.select :decision, options_for_select(SignalRecommendation.decisions.keys.map { |value| [value.humanize, value] }, params[:decision]), include_blank: true %>
+    <%= f.label :strategy_group %>
+    <%= f.select :strategy_group, options_for_select(signal_strategy_group_options, params[:strategy_group]), include_blank: true %>
+    <%= f.label :strategy_type %>
+    <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, params[:strategy_type]), include_blank: true %>
+    <%= f.label :theme %>
+    <%= f.select :theme, options_for_select(signal_theme_options, params[:theme]), include_blank: true %>
+    <%= f.label :source %>
+    <%= f.select :source, options_for_select(signal_source_options, params[:source]), include_blank: true %>
     <%= f.label :recommendation_date %>
     <%= f.date_field :recommendation_date, value: params[:recommendation_date] %>
     <%= f.submit "Filter" %>
@@ -23,7 +31,7 @@
 <table style="width:100%; border-collapse:collapse; margin-top:12px;">
   <thead>
     <tr>
-      <% header = ["Symbol", "Date", "Source", "Status", "Decision", "Entry", "Entry Price", "Target", "Stop", "Last", "Price Updated", "Actions"] %>
+      <% header = ["Symbol", "Date", "Group", "Strategy", "Theme", "Source", "Status", "Decision", "Entry", "Breakout", "Compounder", "Theme Score", "Last", "Price Updated", "Actions"] %>
       <% header.each do |h| %>
         <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;"><%= h %></th>
       <% end %>
@@ -47,13 +55,16 @@
           <% end %>
         </td>
         <td style="padding:8px;"><%= signal.recommendation_date %></td>
-        <td style="padding:8px;"><%= signal.source %></td>
+        <td style="padding:8px;"><%= strategy_group_label(signal.strategy_group) %></td>
+        <td style="padding:8px;"><%= strategy_type_label(signal.strategy_type) %></td>
+        <td style="padding:8px;"><%= theme_label(signal.theme) %><% if signal.sub_theme.present? %><br><small><%= theme_label(signal.sub_theme) %></small><% end %></td>
+        <td style="padding:8px;"><%= source_label(signal.source) %></td>
         <td style="padding:8px;"><%= signal.status %></td>
         <td style="padding:8px;"><%= signal.decision %></td>
-        <td style="padding:8px;"><%= signal.entry_score %></td>
-        <td style="padding:8px;"><%= signal.chartinglens_entry_price %></td>
-        <td style="padding:8px;"><%= signal.target_price %></td>
-        <td style="padding:8px;"><%= signal.stop_loss_price %></td>
+        <td style="padding:8px;"><%= signal.entry_score || "—" %></td>
+        <td style="padding:8px;"><%= signal.breakout_trade_score || "—" %></td>
+        <td style="padding:8px;"><%= signal.compounder_score || "—" %></td>
+        <td style="padding:8px;"><%= signal.theme_alignment_score || "—" %></td>
         <td style="padding:8px;">
           <%= signal.last_price %>
           <% if signal.paper_return_pct %>

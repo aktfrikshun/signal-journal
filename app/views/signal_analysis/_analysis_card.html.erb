@@ -7,10 +7,10 @@
           <%= analysis.confidence.humanize %> confidence
         </span>
         <% analysis_badges(analysis).each do |badge| %>
-          <span style="padding:4px 8px; border-radius:999px; background:#eceff1; font-size:12px;"><%= badge %></span>
+          <span style="<%= analysis_badge_style(badge) %>"><%= badge %></span>
         <% end %>
       </div>
-      <p style="margin:8px 0 0 0; color:#444;"><strong>Suggested action:</strong> <%= analysis.recommendation.humanize %></p>
+      <p style="margin:8px 0 0 0; color:#444;"><strong>Suggested action:</strong> <%= analysis_display_recommendation(analysis) %></p>
     </div>
 
     <div style="text-align:right;">
@@ -20,12 +20,20 @@
   </div>
 
   <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; font-size:14px;">
+    <div><strong>Strategy:</strong> <%= strategy_type_label(analysis.strategy_type || analysis.signal_recommendation.strategy_type) %></div>
+    <div><strong>Theme:</strong> <%= theme_label(analysis.theme || analysis.signal_recommendation.theme) %></div>
+    <div><strong>Theme alignment:</strong> <%= analysis.theme_alignment_score.present? ? number_with_precision(analysis.theme_alignment_score, precision: 0) : "—" %></div>
+    <div><strong>Compounder:</strong> <%= analysis.compounder_score.present? ? number_with_precision(analysis.compounder_score, precision: 0) : "—" %></div>
     <div><strong>Momentum:</strong> <%= analysis.momentum_score.present? ? number_with_precision(analysis.momentum_score, precision: 0) : "—" %></div>
     <div><strong>Breakout:</strong> <%= analysis.breakout_score.present? ? number_with_precision(analysis.breakout_score, precision: 0) : "—" %></div>
+    <div><strong>Pre-breakout:</strong> <%= analysis.pre_breakout_score.present? ? number_with_precision(analysis.pre_breakout_score, precision: 0) : "—" %></div>
     <div><strong>Buy Now eligible:</strong> <%= analysis.buy_now_eligible? ? "Yes" : "No" %></div>
+    <div><strong>Starter candidate:</strong> <%= analysis.starter_candidate? ? "Yes" : "No" %></div>
+    <div><strong>Entry timing:</strong> <%= analysis.entry_timing.present? ? analysis.entry_timing.humanize : "—" %></div>
     <div><strong>Entry score:</strong> <%= analysis.signal_recommendation.entry_score || "—" %></div>
     <div><strong>Win rate:</strong> <%= analysis.signal_recommendation.win_rate.present? ? number_to_percentage(analysis.signal_recommendation.win_rate, precision: 1) : "—" %></div>
-    <div><strong>Entry:</strong> <%= analysis.signal_recommendation.chartinglens_entry_price.present? ? number_to_currency(analysis.signal_recommendation.chartinglens_entry_price) : "—" %></div>
+    <div><strong>Dividend yield:</strong> <%= analysis.signal_recommendation.dividend_yield.present? ? number_to_percentage(analysis.signal_recommendation.dividend_yield, precision: 2) : "—" %></div>
+    <div><strong>Dividend growth years:</strong> <%= analysis.signal_recommendation.dividend_growth_years || "—" %></div>
     <div><strong>Current:</strong> <%= analysis.signal_recommendation.last_price.present? ? number_to_currency(analysis.signal_recommendation.last_price) : "—" %></div>
     <div><strong>Target:</strong> <%= analysis.signal_recommendation.target_price.present? ? number_to_currency(analysis.signal_recommendation.target_price) : "—" %></div>
     <div><strong>Stop:</strong> <%= analysis.signal_recommendation.stop_loss_price.present? ? number_to_currency(analysis.signal_recommendation.stop_loss_price) : "—" %></div>
@@ -43,6 +51,17 @@
     <p style="margin:8px 0 0 0;"><%= analysis.summary %></p>
   </div>
 
+  <% if analysis.starter_candidate? && analysis.starter_candidate_reasons_list.any? %>
+    <div style="padding:12px; margin-bottom:12px; background:#fff8e1; border-left:3px solid #f57c00;">
+      <strong>Starter candidate reasons</strong>
+      <ul style="margin:6px 0 0 18px;">
+        <% analysis.starter_candidate_reasons_list.each do |reason| %>
+          <li><%= reason %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
   <% if analysis.momentum_notes_list.any? || analysis.breakout_notes_list.any? %>
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-bottom:12px;">
       <% if analysis.momentum_notes_list.any? %>
@@ -58,7 +77,7 @@
 
       <% if analysis.breakout_notes_list.any? %>
         <div style="padding:12px; background:white; border-left:3px solid #1976d2;">
-          <strong>Breakout notes</strong>
+          <strong><%= analysis.strategy_type == "breakout_trade" ? "Breakout notes" : "Trend notes" %></strong>
           <ul style="margin:6px 0 0 18px;">
             <% analysis.breakout_notes_list.each do |note| %>
               <li><%= note %></li>

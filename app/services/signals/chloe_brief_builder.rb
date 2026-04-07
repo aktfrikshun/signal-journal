@@ -3,18 +3,25 @@ module Signals
     MAX_WATCH_CANDIDATES = 5
     MAX_INTERESTING_SKIPS = 2
 
-    def initialize(analyses:)
+    def initialize(analyses:, title: "Signal Journal Chloe Brief", prompt_focus: nil)
       @analyses = Array(analyses).compact
       @date = @analyses.first&.analysis_date || Date.current
+      @title = title
+      @prompt_focus = prompt_focus.presence || "Please rank the best candidates for action, explain why each is attractive or risky, and identify which are watch-only versus potential action."
     end
 
     def summary
       {
+        title: @title,
         analysis_date: @date,
         total_signals: @analyses.size,
         buy_now_count: @analyses.count(&:buy_now_recommendation?),
+        starter_candidate_count: @analyses.count(&:starter_candidate?),
         watch_count: @analyses.count(&:watch_recommendation?),
         skip_count: @analyses.count(&:skip_recommendation?),
+        strategy_counts: @analyses.group_by(&:strategy_type).transform_values(&:count),
+        strategy_group_counts: @analyses.group_by(&:strategy_group).transform_values(&:count).compact,
+        theme_counts: @analyses.group_by(&:theme).transform_values(&:count),
         real_quote_count: eligible_quote_rows.count { |row| row[:fallback_used] != true && row[:quote_quality] == "ok" },
         fallback_quote_count: eligible_quote_rows.count { |row| row[:fallback_used] == true || row[:quote_quality] == "fallback" },
         latest_price_update_at: @analyses.map { |analysis| analysis.signal_recommendation.latest_price_at }.compact.max
@@ -43,41 +50,29 @@ module Signals
     end
 
     def preview_rows
-      selected_analyses.map do |analysis|
-        recommendation = analysis.signal_recommendation
-        {
-          symbol: recommendation.symbol,
-          recommendation: analysis.recommendation,
-          confidence: analysis.confidence,
-          deterministic_score: analysis.deterministic_score&.to_f,
-          momentum_score: analysis.momentum_score&.to_f,
-          breakout_score: analysis.breakout_score&.to_f,
-          entry_score: recommendation.entry_score,
-          win_rate: recommendation.win_rate&.to_f,
-          entry_price: recommendation.chartinglens_entry_price&.to_f,
-          current_price: recommendation.last_price&.to_f,
-          target_price: recommendation.target_price&.to_f,
-          stop_price: recommendation.stop_loss_price&.to_f,
-          reward_risk_ratio: analysis.reward_risk_ratio&.to_f,
-          paper_return_pct: analysis.paper_return_pct&.to_f,
-          open_trade: analysis.has_open_trade?,
-          quote_quality: analysis.metadata_json["quote_quality"],
-          summary: analysis.summary,
-          good_reasons: analysis.good_reasons_list,
-          bad_reasons: analysis.bad_reasons_list,
-          what_to_watch: analysis.what_to_watch_list
-        }
-      end
+      selected_analyses.map { |analysis| build_row(analysis) }
+    end
+
+    def structured_payload
+      {
+        top_opportunities: top_opportunities,
+        avoid_traps: avoid_traps,
+        emerging_trends: emerging_trends
+      }
     end
 
     def to_text
       lines = []
-      lines << "Signal Journal Chloe Brief"
+      lines << @title
       lines << "Date: #{summary[:analysis_date]}"
       lines << "Signals analyzed: #{summary[:total_signals]}"
       lines << "Buy now: #{summary[:buy_now_count]}"
+      lines << "Starter candidates: #{summary[:starter_candidate_count]}"
       lines << "Watch: #{summary[:watch_count]}"
       lines << "Skip: #{summary[:skip_count]}"
+      lines << "By strategy group: #{count_line(summary[:strategy_group_counts])}"
+      lines << "By strategy: #{count_line(summary[:strategy_counts])}"
+      lines << "By theme: #{count_line(summary[:theme_counts])}"
       lines << "Real quotes: #{summary[:real_quote_count]}/#{summary[:total_signals]}"
       lines << "Fallback quotes: #{summary[:fallback_quote_count]}/#{summary[:total_signals]}"
       lines << "Latest price update: #{formatted_timestamp(summary[:latest_price_update_at])}"
@@ -96,7 +91,7 @@ module Signals
       lines << "" if caution_lines.any?
       lines.concat(caution_lines)
       lines << ""
-      lines << "Please rank the best candidates for action, explain why each is attractive or risky, and identify which are watch-only versus potential action."
+      lines << @prompt_focus
       lines.join("\n")
     end
 
@@ -106,6 +101,41 @@ module Signals
       @preferred_pool ||= @analyses.reject do |analysis|
         fallback_or_suspect?(analysis) || analysis.data_incomplete?
       end
+    end
+
+    def top_opportunities
+      preferred_pool
+        .select { |analysis| elite_opportunity?(analysis) && analysis.entry_timing == "optimal" }
+        .sort_by { |analysis| [-analysis.ranking_score.to_f, analysis.signal_recommendation.symbol.to_s] }
+        .first(5)
+        .map { |analysis| build_row(analysis).merge(category: "top_opportunity") }
+    end
+
+    def avoid_traps
+      @analyses
+        .select { |analysis| trap_candidate?(analysis) }
+        .sort_by { |analysis| [analysis.entry_timing == "late" ? 0 : 1, -analysis.ranking_score.to_f, analysis.signal_recommendation.symbol.to_s] }
+        .first(5)
+        .map { |analysis| build_row(analysis).merge(category: "avoid_trap") }
+    end
+
+    def emerging_trends
+      preferred_pool
+        .group_by { |analysis| [analysis.theme.presence || "general", analysis.signal_recommendation.sub_theme.presence || "unknown"] }
+        .map do |(theme, sub_theme), analyses|
+          next if analyses.size < 2
+
+          {
+            theme: theme,
+            sub_theme: sub_theme,
+            count: analyses.size,
+            average_ranking_score: average_score_for(analyses),
+            symbols: analyses.sort_by { |analysis| -analysis.ranking_score.to_f }.map { |analysis| analysis.signal_recommendation.symbol }.first(5)
+          }
+        end
+        .compact
+        .sort_by { |group| [-group[:count], -group[:average_ranking_score].to_f, group[:theme].to_s, group[:sub_theme].to_s] }
+        .first(5)
     end
 
     def eligible_quote_rows
@@ -122,28 +152,111 @@ module Signals
       metadata["quote_fallback_used"] == true || metadata["quote_quality"].in?(%w[fallback suspect warning])
     end
 
+    def elite_opportunity?(analysis)
+      analysis.buy_now_recommendation? ||
+        (
+          analysis.watch_recommendation? &&
+          analysis.ranking_score.to_f >= 65 &&
+          analysis.confidence.in?(%w[high medium])
+        )
+    end
+
+    def trap_candidate?(analysis)
+      analysis.entry_timing == "late" ||
+        analysis.skip_recommendation? ||
+        fallback_or_suspect?(analysis) ||
+        analysis.ranking_score.to_f < 45
+    end
+
+    def build_row(analysis)
+      recommendation = analysis.signal_recommendation
+      {
+        symbol: recommendation.symbol,
+        strategy_group: analysis.strategy_group,
+        strategy_type: analysis.strategy_type,
+        theme: analysis.theme,
+        sub_theme: recommendation.sub_theme,
+        recommendation: analysis.recommendation,
+        display_recommendation: analysis.display_recommendation,
+        confidence: analysis.confidence,
+        deterministic_score: analysis.deterministic_score&.to_f,
+        ranking_score: analysis.ranking_score&.to_f,
+        momentum_score: analysis.momentum_score&.to_f,
+        breakout_score: analysis.breakout_score&.to_f,
+        pre_breakout_score: analysis.pre_breakout_score&.to_f,
+        compounder_score: analysis.compounder_score&.to_f,
+        theme_alignment_score: analysis.theme_alignment_score&.to_f,
+        starter_candidate: analysis.starter_candidate?,
+        starter_candidate_reasons: analysis.starter_candidate_reasons_list,
+        entry_score: recommendation.entry_score,
+        win_rate: recommendation.win_rate&.to_f,
+        entry_price: recommendation.chartinglens_entry_price&.to_f,
+        current_price: recommendation.last_price&.to_f,
+        target_price: recommendation.target_price&.to_f,
+        stop_price: recommendation.stop_loss_price&.to_f,
+        reward_risk_ratio: analysis.reward_risk_ratio&.to_f,
+        paper_return_pct: analysis.paper_return_pct&.to_f,
+        dividend_yield: recommendation.dividend_yield&.to_f,
+        dividend_growth_years: recommendation.dividend_growth_years,
+        open_trade: analysis.has_open_trade?,
+        quote_quality: analysis.metadata_json["quote_quality"],
+        entry_timing: analysis.entry_timing,
+        compounder_explanation: analysis.metadata_json["compounder_explanation"] || {},
+        summary: analysis.summary,
+        good_reasons: analysis.good_reasons_list,
+        bad_reasons: analysis.bad_reasons_list,
+        what_to_watch: analysis.what_to_watch_list
+      }
+    end
+
     def candidate_lines(index:, analysis:)
       recommendation = analysis.signal_recommendation
-      [
+      lines = [
         "#{index}. #{recommendation.symbol}",
-        "- Recommendation: #{analysis.recommendation}",
+        "- Strategy group: #{analysis.strategy_group.to_s.humanize.presence || 'Other'}",
+        "- Strategy: #{analysis.strategy_type.to_s.humanize}",
+        "- Theme: #{analysis.theme.to_s.humanize} / #{recommendation.sub_theme.to_s.humanize}",
+        "- Recommendation: #{analysis.display_recommendation}",
+        "- Starter candidate: #{analysis.starter_candidate? ? 'yes' : 'no'}",
         "- Confidence: #{analysis.confidence}",
         "- Deterministic score: #{format_number(analysis.deterministic_score, 0)}",
-        "- Momentum score: #{format_number(analysis.momentum_score, 0)}",
-        "- Breakout score: #{format_number(analysis.breakout_score, 0)}",
-        "- Entry score: #{recommendation.entry_score || 'n/a'}",
-        "- Win rate: #{format_percent(recommendation.win_rate)}",
-        "- Entry/current/target/stop: #{format_price(recommendation.chartinglens_entry_price)} / #{format_price(recommendation.last_price)} / #{format_price(recommendation.target_price)} / #{format_price(recommendation.stop_loss_price)}",
-        "- Reward/risk: #{format_ratio(analysis.reward_risk_ratio)}",
-        "- Paper return: #{format_percent(analysis.paper_return_pct)}",
-        "- Open trade: #{analysis.has_open_trade? ? 'yes' : 'no'}",
+        "- Compounder score: #{format_number(analysis.compounder_score, 0)}",
+        "- Theme alignment: #{format_number(analysis.theme_alignment_score, 0)}",
         "- Quote quality: #{analysis.metadata_json['quote_quality'] || 'ok'}",
         "- Summary: #{analysis.summary}",
         "- Good reasons: #{join_list(analysis.good_reasons_list)}",
         "- Risks: #{join_list(analysis.bad_reasons_list)}",
-        "- What to watch: #{join_list(analysis.what_to_watch_list)}",
-        ""
+        "- What to watch: #{join_list(analysis.what_to_watch_list)}"
       ]
+
+      if analysis.strategy_type == "breakout_trade"
+        lines.insert(7, "- Momentum score: #{format_number(analysis.momentum_score, 0)}")
+        lines.insert(8, "- Breakout score: #{format_number(analysis.breakout_score, 0)}")
+        lines.insert(9, "- Pre-breakout score: #{format_number(analysis.pre_breakout_score, 0)}")
+        lines.insert(11, "- Entry score: #{recommendation.entry_score || 'n/a'}")
+        lines.insert(12, "- Win rate: #{format_percent(recommendation.win_rate)}")
+        lines.insert(13, "- Entry/current/target/stop: #{format_price(recommendation.chartinglens_entry_price)} / #{format_price(recommendation.last_price)} / #{format_price(recommendation.target_price)} / #{format_price(recommendation.stop_loss_price)}")
+        lines.insert(14, "- Reward/risk: #{format_ratio(analysis.reward_risk_ratio)}")
+        lines.insert(15, "- Paper return: #{format_percent(analysis.paper_return_pct)}")
+      else
+        lines.insert(7, "- Current price: #{format_price(recommendation.last_price)}")
+      end
+
+      if analysis.strategy_type == "dividend_compounder"
+        lines.insert(8, "- Dividend yield: #{format_percent(recommendation.dividend_yield)}")
+        lines.insert(9, "- Dividend growth years: #{recommendation.dividend_growth_years || 'n/a'}")
+      end
+
+      if analysis.strategy_type.in?(%w[trend_compounder dividend_compounder theme_watchlist])
+        explanation = analysis.metadata_json["compounder_explanation"] || {}
+        lines.insert(8, "- Entry timing: #{analysis.entry_timing.to_s.humanize.presence || 'n/a'}")
+        lines.insert(9, "- Compounder lens: #{compounder_lens_line(explanation)}")
+      end
+
+      lines.insert(-2, "- Starter candidate reasons: #{join_list(analysis.starter_candidate_reasons_list)}") if analysis.starter_candidate?
+
+      lines << ""
+      lines
     end
 
     def caution_section_lines
@@ -155,6 +268,10 @@ module Signals
       lines << "- Incomplete-data rows excluded by default: #{excluded_summary[:incomplete_count]}" if excluded_summary[:incomplete_count].positive?
       lines << "- Weak-edge skips omitted to keep the brief concise: #{excluded_summary[:weak_skip_count]}" if excluded_summary[:weak_skip_count].positive?
       lines
+    end
+
+    def count_line(values)
+      values.reject { |key, count| key.blank? || count.zero? }.map { |key, count| "#{key.to_s.humanize}: #{count}" }.join(", ").presence || "n/a"
     end
 
     def format_price(value)
@@ -190,6 +307,23 @@ module Signals
     def join_list(items)
       list = Array(items).reject(&:blank?)
       list.any? ? list.join("; ") : "n/a"
+    end
+
+    def compounder_lens_line(explanation)
+      return "n/a" if explanation.blank?
+
+      [
+        "Trend quality: #{explanation.dig('trend_quality', 'status') || 'n/a'}",
+        "Volatility: #{explanation.dig('volatility_control', 'status') || 'n/a'}",
+        "Theme: #{explanation.dig('theme_alignment', 'status') || 'n/a'}",
+        "Extension: #{explanation.dig('valuation_extension', 'status') || 'n/a'}"
+      ].join("; ")
+    end
+
+    def average_score_for(analyses)
+      return nil if analyses.empty?
+
+      (analyses.sum { |analysis| analysis.ranking_score.to_f } / analyses.size).round(2)
     end
   end
 end

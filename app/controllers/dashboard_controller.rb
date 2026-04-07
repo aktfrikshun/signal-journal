@@ -1,20 +1,8 @@
 class DashboardController < ApplicationController
   def show
-    @active_recommendations_count = SignalRecommendation.active.count
-    @open_trades_count = Trade.state_open.count
-    @todays_recommendations_count = SignalRecommendation.for_recommendation_date(Date.current).count
-    @todays_trades_count = Trade.where(created_at: Date.today.all_day).count
-    @todays_analysis_counts = SignalAnalysis.for_date(Date.current).group(:recommendation).count
-
-    @status_counts = SignalRecommendation.group(:status).count
-    @decision_counts = SignalRecommendation.group(:decision).count
-
-    @latest_recommendations = SignalRecommendation.order(created_at: :desc).limit(5)
-    @latest_trades = Trade.includes(:signal_recommendation).order(created_at: :desc).limit(5)
-    @recent_price_updates = PriceSnapshot.includes(:signal_recommendation).order(created_at: :desc).limit(10)
-    @last_price_refresh_at = PriceSnapshot.maximum(:created_at)
-    @stale_symbols_remaining = MarketData::PriceRefreshService.stale_symbol_scope(date: Date.current).distinct.count(:symbol)
-    @queue_stats = sidekiq_queue_stats
+    @dashboard = Dashboard::OverviewPresenter.new(
+      Dashboard::OverviewQuery.call(filters: dashboard_filters, queue_stats: sidekiq_queue_stats)
+    )
   end
 
   def enqueue_price_refresh
@@ -30,6 +18,10 @@ class DashboardController < ApplicationController
   end
 
   private
+
+  def dashboard_filters
+    params.permit(:analysis_date, :strategy_group, :strategy_type, :theme, :source)
+  end
 
   def sidekiq_queue_stats
     require "sidekiq/api"

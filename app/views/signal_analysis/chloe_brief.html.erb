@@ -1,4 +1,4 @@
-<h1>Prepare Chloe Brief</h1>
+<h1><%= @brief_title %></h1>
 
 <div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #1976d2; background: #f5f9ff;">
   Rails remains the source of truth for prices, scoring, and tracking. Chloe is the explanation and judgment layer after you paste this brief.
@@ -12,14 +12,21 @@
 </div>
 
 <% if @todays_analyses.empty? %>
-  <p>No saved analysis exists for today yet. Run Analyze Today first, then return here to prepare the brief.</p>
+  <p>No saved analysis exists for this brief yet. Run Analyze Today first, then return here to prepare the brief.</p>
 <% else %>
   <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Signals analyzed: <strong><%= @brief_summary[:total_signals] %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Buy now: <strong><%= @brief_summary[:buy_now_count] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Starter candidates: <strong><%= @brief_summary[:starter_candidate_count] %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Watch: <strong><%= @brief_summary[:watch_count] %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Skip: <strong><%= @brief_summary[:skip_count] %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Real quotes: <strong><%= @brief_summary[:real_quote_count] %>/<%= @brief_summary[:total_signals] %></strong></div>
+  </div>
+
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Strategy groups: <strong><%= @brief_summary[:strategy_group_counts].map { |group, count| "#{group.to_s.humanize}: #{count}" }.join(", ") %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Strategies: <strong><%= @brief_summary[:strategy_counts].map { |strategy, count| "#{strategy.to_s.humanize}: #{count}" }.join(", ") %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Themes: <strong><%= @brief_summary[:theme_counts].map { |theme, count| "#{theme.to_s.humanize}: #{count}" }.join(", ") %></strong></div>
   </div>
 
   <div style="margin-bottom:24px;">
@@ -28,10 +35,48 @@
     <textarea id="chloe-brief-text" readonly style="width:100%; min-height:420px; padding:12px; border:1px solid #ccc; border-radius:6px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; line-height:1.5;"><%= @brief_text %></textarea>
   </div>
 
-  <div style="margin-bottom:24px; padding:12px; background:#fafafa; border-left:3px solid #1976d2;">
-    <strong>Suggested prompt for Chloe</strong>
-    <p style="margin:8px 0 0 0;">Please rank the best candidates for action, explain why each is attractive or risky, and separate watch-only names from any potential action candidates.</p>
-  </div>
+  <% if @brief_intelligence.present? %>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:24px;">
+      <div style="padding:12px; border:1px solid #ddd; border-radius:6px; background:#fafafa;">
+        <strong>Top Opportunities</strong>
+        <% if @brief_intelligence[:top_opportunities].present? %>
+          <ul style="margin:8px 0 0 18px;">
+            <% @brief_intelligence[:top_opportunities].each do |row| %>
+              <li><strong><%= row[:symbol] %></strong> - <%= row[:display_recommendation].to_s.humanize %>, <%= row[:entry_timing].to_s.humanize %>, score <%= row[:ranking_score] || row[:deterministic_score] %></li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p style="margin:8px 0 0 0; color:#555;">No elite optimal setups surfaced in this filtered brief.</p>
+        <% end %>
+      </div>
+
+      <div style="padding:12px; border:1px solid #ddd; border-radius:6px; background:#fafafa;">
+        <strong>Avoid Traps</strong>
+        <% if @brief_intelligence[:avoid_traps].present? %>
+          <ul style="margin:8px 0 0 18px;">
+            <% @brief_intelligence[:avoid_traps].each do |row| %>
+              <li><strong><%= row[:symbol] %></strong> - <%= row[:entry_timing].to_s.humanize %>, <%= row[:quote_quality] || "ok" %>, risks: <%= row[:bad_reasons].presence&.join("; ") || "n/a" %></li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p style="margin:8px 0 0 0; color:#555;">No obvious late-entry or poor-quality traps surfaced in this filtered brief.</p>
+        <% end %>
+      </div>
+
+      <div style="padding:12px; border:1px solid #ddd; border-radius:6px; background:#fafafa;">
+        <strong>Emerging Trends</strong>
+        <% if @brief_intelligence[:emerging_trends].present? %>
+          <ul style="margin:8px 0 0 18px;">
+            <% @brief_intelligence[:emerging_trends].each do |trend| %>
+              <li><strong><%= trend[:theme].to_s.humanize %> / <%= trend[:sub_theme].to_s.humanize %></strong> - <%= trend[:count] %> names, avg score <%= trend[:average_ranking_score] %>, symbols: <%= trend[:symbols].join(", ") %></li>
+            <% end %>
+          </ul>
+        <% else %>
+          <p style="margin:8px 0 0 0; color:#555;">No meaningful theme or sub-theme clustering surfaced in this filtered brief.</p>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
 
   <div style="margin-bottom:20px;">
     <strong>Preview</strong>
@@ -43,26 +88,39 @@
       <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
         <div>
           <strong><%= index + 1 %>. <%= row[:symbol] %></strong>
-          <p style="margin:6px 0 0 0;"><strong>Recommendation:</strong> <%= row[:recommendation] %> | <strong>Confidence:</strong> <%= row[:confidence] %></p>
+          <p style="margin:6px 0 0 0;"><strong>Recommendation:</strong> <%= row[:display_recommendation].to_s.humanize %> | <strong>Confidence:</strong> <%= row[:confidence] %></p>
         </div>
         <div style="text-align:right;">
           <div><strong>Deterministic:</strong> <%= row[:deterministic_score] || "n/a" %></div>
-          <div><strong>Momentum:</strong> <%= row[:momentum_score] || "n/a" %></div>
-          <div><strong>Breakout:</strong> <%= row[:breakout_score] || "n/a" %></div>
+          <div><strong>Pre-breakout:</strong> <%= row[:pre_breakout_score] || "n/a" %></div>
+          <div><strong>Compounder:</strong> <%= row[:compounder_score] || "n/a" %></div>
+          <div><strong>Theme alignment:</strong> <%= row[:theme_alignment_score] || "n/a" %></div>
         </div>
       </div>
 
       <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; font-size:14px; margin-bottom:10px;">
-        <div><strong>Entry score:</strong> <%= row[:entry_score] || "n/a" %></div>
-        <div><strong>Win rate:</strong> <%= row[:win_rate].present? ? number_to_percentage(row[:win_rate], precision: 1) : "n/a" %></div>
-        <div><strong>Entry/current:</strong> <%= row[:entry_price].present? ? number_to_currency(row[:entry_price]) : "n/a" %> / <%= row[:current_price].present? ? number_to_currency(row[:current_price]) : "n/a" %></div>
-        <div><strong>Target/stop:</strong> <%= row[:target_price].present? ? number_to_currency(row[:target_price]) : "n/a" %> / <%= row[:stop_price].present? ? number_to_currency(row[:stop_price]) : "n/a" %></div>
-        <div><strong>Reward/risk:</strong> <%= row[:reward_risk_ratio].present? ? "#{number_with_precision(row[:reward_risk_ratio], precision: 2)}x" : "n/a" %></div>
-        <div><strong>Open trade:</strong> <%= row[:open_trade] ? "yes" : "no" %></div>
+        <div><strong>Strategy:</strong> <%= row[:strategy_type].to_s.humanize %></div>
+        <div><strong>Theme:</strong> <%= row[:theme].to_s.humanize %> / <%= row[:sub_theme].to_s.humanize %></div>
+        <div><strong>Current:</strong> <%= row[:current_price].present? ? number_to_currency(row[:current_price]) : "n/a" %></div>
         <div><strong>Quote quality:</strong> <%= row[:quote_quality] || "ok" %></div>
+        <div><strong>Starter candidate:</strong> <%= row[:starter_candidate] ? "yes" : "no" %></div>
+        <% if row[:strategy_type] == "breakout_trade" %>
+          <div><strong>Momentum:</strong> <%= row[:momentum_score] || "n/a" %></div>
+          <div><strong>Breakout:</strong> <%= row[:breakout_score] || "n/a" %></div>
+          <div><strong>Entry/current:</strong> <%= row[:entry_price].present? ? number_to_currency(row[:entry_price]) : "n/a" %> / <%= row[:current_price].present? ? number_to_currency(row[:current_price]) : "n/a" %></div>
+          <div><strong>Target/stop:</strong> <%= row[:target_price].present? ? number_to_currency(row[:target_price]) : "n/a" %> / <%= row[:stop_price].present? ? number_to_currency(row[:stop_price]) : "n/a" %></div>
+          <div><strong>Reward/risk:</strong> <%= row[:reward_risk_ratio].present? ? "#{number_with_precision(row[:reward_risk_ratio], precision: 2)}x" : "n/a" %></div>
+        <% end %>
+        <% if row[:strategy_type] == "dividend_compounder" %>
+          <div><strong>Dividend yield:</strong> <%= row[:dividend_yield].present? ? number_to_percentage(row[:dividend_yield], precision: 2) : "n/a" %></div>
+          <div><strong>Growth years:</strong> <%= row[:dividend_growth_years] || "n/a" %></div>
+        <% end %>
       </div>
 
       <p style="margin:0 0 8px 0;"><strong>Summary:</strong> <%= row[:summary] %></p>
+      <% if row[:starter_candidate] && row[:starter_candidate_reasons].present? %>
+        <p style="margin:0 0 8px 0;"><strong>Starter reasons:</strong> <%= row[:starter_candidate_reasons].join("; ") %></p>
+      <% end %>
       <p style="margin:0 0 8px 0;"><strong>Good reasons:</strong> <%= row[:good_reasons].presence&.join("; ") || "n/a" %></p>
       <p style="margin:0 0 8px 0;"><strong>Risks:</strong> <%= row[:bad_reasons].presence&.join("; ") || "n/a" %></p>
       <p style="margin:0;"><strong>What to watch:</strong> <%= row[:what_to_watch].presence&.join("; ") || "n/a" %></p>

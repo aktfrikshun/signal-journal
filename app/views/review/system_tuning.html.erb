@@ -1,0 +1,119 @@
+<h1>System Tuning Suggestions</h1>
+
+<div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #1976d2; background: #f5f9ff;">
+  This page suggests deterministic tuning ideas based on recent outcomes. It does not auto-change thresholds, and it can also recommend staying the course when the current rules appear to be filtering noise correctly.
+</div>
+
+<%= form_with url: review_system_tuning_path, method: :get, local: true do |f| %>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px; align-items:end;">
+    <div>
+      <%= f.label :days, "Review window" %><br>
+      <%= f.select :days, options_for_select([[7, 7], [14, 14], [30, 30]], params[:days].presence || @report[:days]), {}, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :strategy_type %><br>
+      <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, params[:strategy_type]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :theme %><br>
+      <%= f.select :theme, options_for_select(signal_theme_options, params[:theme]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :source %><br>
+      <%= f.select :source, options_for_select(signal_source_options, params[:source]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.submit "Run tuning review" %>
+      <%= link_to "Clear", review_system_tuning_path %>
+    </div>
+  </div>
+<% end %>
+
+<div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:30px;">
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Suggestions Generated</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:suggestion_count] %></p>
+  </div>
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>High Confidence</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:high_confidence_count] %></p>
+  </div>
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Keep Current Rules</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:keep_current_count] %></p>
+  </div>
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Review Window</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:review_window_days] %> days</p>
+  </div>
+</div>
+
+<% if @suggestions.empty? %>
+  <p>No tuning suggestions were generated for this review window and filter set yet. That usually means the sample is still too small or the recent evidence is mixed.</p>
+<% else %>
+  <% [false, true].each do |keep_current| %>
+    <% section_suggestions = @suggestions.select { |suggestion| suggestion[:keep_current] == keep_current } %>
+    <% next if section_suggestions.empty? %>
+
+    <section style="margin-bottom:30px;">
+      <h2><%= tuning_section_title(keep_current) %> (<%= section_suggestions.size %>)</h2>
+
+      <% section_suggestions.each do |suggestion| %>
+        <div style="border:1px solid <%= tuning_suggestion_border_color(suggestion) %>; border-radius:6px; padding:14px; margin-bottom:14px; background:#fafafa;">
+          <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+            <div>
+              <strong><%= suggestion[:title] %></strong>
+              <p style="margin:6px 0 0 0; color:#555;"><%= suggestion[:summary] %></p>
+            </div>
+            <div style="text-align:right;">
+              <span style="padding:4px 8px; border-radius:999px; background:<%= tuning_confidence_color(suggestion[:confidence]) %>; color:white; font-size:12px;">
+                <%= suggestion[:confidence].to_s.humanize %> confidence
+              </span>
+            </div>
+          </div>
+
+          <p style="margin:0 0 10px 0;"><strong>Suggested change:</strong> <%= suggestion[:suggested_change] %></p>
+          <p style="margin:0 0 10px 0;"><strong>Affected metrics:</strong> <%= suggestion[:affected_metrics].join(", ") %></p>
+          <p style="margin:0 0 10px 0;"><strong>Caution:</strong> <%= suggestion[:caution_notes] %></p>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; font-size:14px;">
+            <% suggestion[:evidence].each do |key, value| %>
+              <div>
+                <strong><%= key.to_s.humanize %>:</strong>
+                <%= value.is_a?(Numeric) ? number_with_precision(value, precision: value.to_f == value.to_i ? 0 : 2) : value %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if @supporting_evidence.any? %>
+    <section>
+      <h2>Supporting Evidence</h2>
+      <table style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr style="border-bottom:1px solid #ccc;">
+            <th style="text-align:left; padding:8px;">Category</th>
+            <th style="text-align:left; padding:8px;">Title</th>
+            <th style="text-align:left; padding:8px;">Confidence</th>
+            <th style="text-align:left; padding:8px;">Type</th>
+            <th style="text-align:left; padding:8px;">Sample Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @supporting_evidence.each do |row| %>
+            <tr style="border-bottom:1px solid #eee;">
+              <td style="padding:8px;"><%= row[:category].to_s.humanize %></td>
+              <td style="padding:8px;"><%= row[:title] %></td>
+              <td style="padding:8px;"><%= row[:confidence].to_s.humanize %></td>
+              <td style="padding:8px;"><%= row[:keep_current] ? "Keep current" : "Suggested change" %></td>
+              <td style="padding:8px;"><%= row[:sample_size] || "n/a" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </section>
+  <% end %>
+<% end %>

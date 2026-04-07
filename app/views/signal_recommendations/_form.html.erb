@@ -11,16 +11,108 @@
   <% end %>
 
   <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-    <% [:symbol, :recommendation_date, :source, :signal_type, :status, :entry_score, :win_rate, :analyst_upside, :chartinglens_entry_price, :target_price, :stop_loss_price, :support_price, :resistance_price, :held_days, :personal_rating, :decision, :first_seen_at, :last_price, :latest_price_at].each do |field| %>
+    <div>
+      <%= f.label :symbol %><br>
+      <%= f.text_field :symbol, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :recommendation_date %><br>
+      <%= f.date_field :recommendation_date, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :source %><br>
+      <%= f.select :source, options_for_select(signal_source_options, f.object.source.presence || "ChartingLens"), {}, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :status %><br>
+      <%= f.select :status, options_for_select(SignalRecommendation.statuses.keys.map { |value| [value.humanize, value] }, f.object.status.presence || "new"), {}, style: "width:100%;" %>
+    </div>
+    <% if signal_recommendation_supports_extended_fields?(f.object) %>
       <div>
-        <%= f.label field %><br>
-        <% if field == :source %>
-          <%= f.text_field field, style: "width:100;", value: f.object.source.presence || "ChartingLens" %>
-        <% else %>
-          <%= f.text_field field, style: "width:100;" %>
-        <% end %>
+        <%= f.label :strategy_type %><br>
+        <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, signal_attribute_value(f.object, :strategy_type, "breakout_trade")), {}, style: "width:100%;" %>
+      </div>
+      <div>
+        <%= f.label :theme %><br>
+        <%= f.select :theme, options_for_select(signal_theme_options, signal_attribute_value(f.object, :theme, "general")), {}, style: "width:100%;" %>
+      </div>
+      <div>
+        <%= f.label :sub_theme %><br>
+        <%= f.select :sub_theme, options_for_select(signal_sub_theme_options, signal_attribute_value(f.object, :sub_theme, "unknown")), {}, style: "width:100%;" %>
+      </div>
+      <div>
+        <%= f.label :asset_intensity_score %><br>
+        <%= f.select :asset_intensity_score, options_for_select([["0 - Software/services", 0], ["1 - Mixed exposure", 1], ["2 - Builds projects", 2], ["3 - Owns hard assets", 3]], signal_attribute_value(f.object, :asset_intensity_score)), { include_blank: true }, style: "width:100%;" %>
+      </div>
+      <div>
+        <%= f.label :dividend_yield %><br>
+        <%= f.number_field :dividend_yield, step: 0.01, style: "width:100%;" %>
+      </div>
+      <div>
+        <%= f.label :dividend_growth_years %><br>
+        <%= f.number_field :dividend_growth_years, step: 1, min: 0, style: "width:100%;" %>
       </div>
     <% end %>
+    <div>
+      <%= f.label :signal_type %><br>
+      <%= f.text_field :signal_type, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :entry_score %><br>
+      <%= f.number_field :entry_score, step: 1, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :win_rate %><br>
+      <%= f.number_field :win_rate, step: 0.01, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :analyst_upside %><br>
+      <%= f.number_field :analyst_upside, step: 0.01, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :chartinglens_entry_price %><br>
+      <%= f.number_field :chartinglens_entry_price, step: 0.0001, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :target_price %><br>
+      <%= f.number_field :target_price, step: 0.0001, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :stop_loss_price %><br>
+      <%= f.number_field :stop_loss_price, step: 0.0001, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :support_price %><br>
+      <%= f.number_field :support_price, step: 0.0001, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :resistance_price %><br>
+      <%= f.number_field :resistance_price, step: 0.0001, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :held_days %><br>
+      <%= f.number_field :held_days, step: 1, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :personal_rating %><br>
+      <%= f.number_field :personal_rating, step: 1, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :decision %><br>
+      <%= f.select :decision, options_for_select(SignalRecommendation.decisions.keys.map { |value| [value.humanize, value] }, f.object.decision), { include_blank: true }, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :first_seen_at %><br>
+      <%= f.datetime_field :first_seen_at, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :last_price %><br>
+      <%= f.number_field :last_price, step: 0.0001, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :latest_price_at %><br>
+      <%= f.datetime_field :latest_price_at, style: "width:100%;" %>
+    </div>
   </div>
 
   <div style="margin-top:12px;">

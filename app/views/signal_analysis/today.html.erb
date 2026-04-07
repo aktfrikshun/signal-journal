@@ -29,7 +29,8 @@
   <div style="display:flex; justify-content:space-between; gap:20px; align-items:flex-start; flex-wrap:wrap; margin-bottom:24px;">
     <div>
       <p style="margin:0 0 8px 0;"><strong><%= @todays_signals.size %> signals</strong> are available for today.</p>
-      <p style="margin:0 0 8px 0; color:#555;">Background pricing refresh updates up to 8 stale symbols every 15 minutes.</p>
+      <p style="margin:0 0 8px 0; color:#555;">Strategy mix: <%= @strategy_counts.map { |strategy, count| "#{strategy.to_s.humanize}: #{count}" }.join(", ") %></p>
+      <p style="margin:0 0 8px 0; color:#555;">Theme mix: <%= @theme_counts.map { |theme, count| "#{theme.to_s.humanize}: #{count}" }.join(", ") %></p>
       <% if @stale_signal_count.positive? %>
         <p style="margin:0 0 8px 0; color:#b26a00;"><%= @stale_signal_count %> today's signals still need a fresh price update.</p>
       <% end %>
@@ -49,7 +50,10 @@
     <%= form_with url: run_today_signal_analysis_path, method: :post, local: true do |f| %>
       <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end;">
         <% if @has_recent_analysis %>
-          <%= link_to "Prepare Chloe Brief", today_chloe_brief_path, style: "padding:10px 14px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+          <%= link_to "Today's Brief", today_chloe_brief_path, style: "padding:10px 14px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+          <%= link_to "Compounders Brief", compounders_chloe_brief_path, style: "padding:10px 14px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+          <%= link_to "Power Demand Brief", theme_chloe_brief_path(theme: "power_demand"), style: "padding:10px 14px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+          <%= link_to "Dividend + Power Demand", dividend_power_demand_chloe_brief_path, style: "padding:10px 14px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
         <% end %>
         <%= f.submit(@has_recent_analysis ? "Re-run Analysis With Current Prices" : "Analyze Today's Signals", data: { disable_with: "Running analysis..." }, style: "padding:10px 14px; background:#1976d2; color:white; border:none; border-radius:4px; cursor:pointer;") %>
       </div>
@@ -59,6 +63,7 @@
   <% if @todays_analyses.any? %>
     <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px;">
       <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Best candidates: <strong><%= @analysis_counts.fetch("buy_now", 0) %></strong></div>
+      <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Starter candidates: <strong><%= @starter_candidate_count %></strong></div>
       <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Worth watching: <strong><%= @analysis_counts.fetch("watch", 0) %></strong></div>
       <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Pass for now: <strong><%= @analysis_counts.fetch("skip", 0) %></strong></div>
     </div>
@@ -71,12 +76,15 @@
       </div>
     <% end %>
 
-    <% analysis_sections(@todays_analyses).each do |title, analyses| %>
-      <% next if analyses.empty? %>
+    <% strategy_analysis_sections(@todays_analyses).each do |strategy_type, analyses| %>
       <section style="margin-bottom: 30px;">
-        <h2 style="margin-bottom:14px; padding-bottom:10px; border-bottom:2px solid <%= analysis_section_accent(title) %>;"><%= title %> (<%= analyses.size %>)</h2>
-        <% analyses.sort_by { |analysis| -analysis.ranking_score.to_f }.each do |analysis| %>
-          <%= render "analysis_card", analysis: analysis %>
+        <h2 style="margin-bottom:14px;"><%= strategy_type.to_s.humanize %> (<%= analyses.size %>)</h2>
+        <% analysis_sections(analyses).each do |title, rows| %>
+          <% next if rows.empty? %>
+          <h3 style="margin-bottom:14px; padding-bottom:10px; border-bottom:2px solid <%= analysis_section_accent(title) %>;"><%= title %> (<%= rows.size %>)</h3>
+          <% rows.sort_by { |analysis| -analysis.ranking_score.to_f }.each do |analysis| %>
+            <%= render "analysis_card", analysis: analysis %>
+          <% end %>
         <% end %>
       </section>
     <% end %>

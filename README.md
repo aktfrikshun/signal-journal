@@ -1,10 +1,11 @@
 # Signal Journal
 
-A personal Rails app for importing ChartingLens signals, tracking decisions and trades, refreshing prices, and reviewing setups with conservative decision support.
+A personal Rails app for importing ChartingLens signals, tracking multi-strategy investing ideas, refreshing prices, and reviewing setups with conservative decision support.
 
 ## Core Workflows
 
 - Import one or many ChartingLens signals into `SignalRecommendation`
+- Track manual and theme-watchlist names alongside imported breakouts
 - Review, edit, and manage recommendations and linked trades
 - Refresh tracked prices and store `PriceSnapshot` history
 - Run `Analyze Today's Signals` to rank today’s imported setups into:
@@ -14,6 +15,33 @@ A personal Rails app for importing ChartingLens signals, tracking decisions and 
 
 The analysis feature is decision support only. It does not place trades and it is not financial advice.
 
+## Strategy Types And Themes
+
+Signal Journal now supports four strategy styles in the same journal:
+
+- `breakout_trade`
+  - preserves the original ChartingLens workflow
+  - focuses on entry score, reward/risk, momentum, breakout readiness, quote quality, and staleness
+- `trend_compounder`
+  - favors steady uptrends, resilient pullbacks, higher highs / higher lows, and moderate volatility
+- `dividend_compounder`
+  - rewards durable dividend yield plus trend quality and dividend-growth history
+- `theme_watchlist`
+  - supports manually tracked long-term idea lists without turning the app into a brokerage workflow
+
+Themes are lightweight metadata attached to recommendations and analyses. Current themes include:
+
+- `power_demand`
+- `grid_infrastructure`
+- `utility_scale_energy`
+- `asset_ownership`
+- `storage`
+- `nuclear`
+- `robotics_watchlist`
+- `general`
+
+The theme layer is intentionally interpretable. `theme_alignment_score` can boost ranking for names tied to power demand, grid buildout, utility-scale infrastructure, asset ownership, storage, or nuclear, but it is not meant to overpower weak underlying setups.
+
 ## Analyze Today's Signals
 
 The analysis workflow has two layers:
@@ -21,11 +49,13 @@ The analysis workflow has two layers:
 - Deterministic analysis:
   - Always available
   - Scores each recommendation with simple, adjustable rules
-  - Uses fields like entry score, win rate, analyst upside, current price, target, stop, reward/risk, and open-trade status
-  - Separates setup quality from readiness by storing:
+  - Uses strategy-aware inputs instead of forcing every name into a breakout model
+  - Stores breakout and compounder fields side by side:
     - `deterministic_score`
     - `momentum_score`
     - `breakout_score`
+    - `compounder_score`
+    - `theme_alignment_score`
   - Generates conservative summaries, reasons, and watch items even when data is incomplete
 - Optional AI explanation:
   - Only runs when explicitly enabled
@@ -35,7 +65,22 @@ The analysis workflow has two layers:
 
 Analysis results are persisted in `SignalAnalysis` so the page does not recompute them on every load.
 
-`Buy Now` is intentionally rare. A signal only becomes `Buy Now` when setup quality, quote quality, momentum, and breakout gates all pass. Most decent setups should remain `Watch` until price action confirms readiness.
+`Buy Now` is intentionally rare and remains breakout-specific. A breakout signal only becomes `Buy Now` when setup quality, quote quality, momentum, and breakout gates all pass. Compounder-style names reuse the normalized internal recommendation values, but the UI renders strategy-aware language such as `accumulate`, `strong compounder`, `watch`, or `avoid`.
+
+Breakout analysis now also supports a narrow intermediate layer for strong near-breakout setups:
+
+- `Buy Now`
+  - fully confirmed breakout signal
+  - highest-confidence actionable state
+- `Starter Candidate`
+  - still stored as an internal `watch`, but surfaced as a distinct UI label when the setup is strong, quote quality is clean, and pre-breakout tension is real
+  - intended for partial or early attention, not a broad loosening of the system
+- `Watch`
+  - valid setup, but not strong enough for early action
+- `Skip`
+  - weak, incomplete, invalidated, or noisy setup
+
+`pre_breakout_score` explains how close a breakout watch is to becoming actionable before full confirmation. It helps distinguish a boring watch from a rare early-actionable watch without weakening the stricter `Buy Now` gates.
 
 Pricing refresh is now separated from analysis. Analyze Today uses the latest stored prices and warns when too many of today's signals still have stale or missing quotes.
 
@@ -193,15 +238,97 @@ The UI workflow is the intended path. The runner example is only useful for debu
 
 ## Prepare Chloe Brief
 
-After you refresh prices and run Analyze Today, you can open `Prepare Chloe Brief` to generate a compact daily brief from today’s saved analysis.
+After you refresh prices and run Analyze Today, you can open a Chloe brief to generate a compact copyable brief from saved analysis.
 
 - Rails remains the source of truth for prices, scoring, tracking, and candidate selection.
 - Chloe is the explanation and recommendation layer after you paste the brief into chat.
-- The brief focuses on the strongest candidates:
-  - all `buy_now`
-  - the top `watch` names
-  - a very small number of notable skips when useful
+- Available brief modes include:
+  - today’s breakout brief
+  - theme brief, for example `power_demand`
+  - compounder brief
+  - dividend + power demand crossover brief
+- The brief includes strategy type, theme, sub-theme, theme alignment, starter-candidate status, pre-breakout score, and dividend/compounder fields when relevant.
 - Quote fallback/suspect rows and incomplete-data rows are excluded by default to keep the brief concise.
+
+## Manual And Theme Watchlists
+
+Manual idea entry is a first-class workflow now. You can create `SignalRecommendation` rows with sources such as:
+
+- `ChartingLens`
+- `Chloe`
+- `Manual`
+- `ThemeWatch`
+
+This keeps Rails as the system of record for both short-term breakout candidates and long-term macro/theme ideas. The app does not place trades, does not auto-trade, and does not try to become a brokerage product.
+
+## Missed Winners Review
+
+Signal Journal now includes a deterministic missed-winners review page at `/review/missed_winners`.
+
+The point of this feature is not to blame every non-trade in hindsight. Instead, Rails reviews non-acted recommendations that later became meaningful winners and classifies them into one of three buckets:
+
+- `high_quality_miss`
+  - a strong candidate at the time that later worked well
+  - useful for checking whether the system or the user was too strict
+- `early_move`
+  - the stock later ran, but the move happened before the app's confirmation thresholds were met
+  - useful for understanding timing gaps without weakening discipline automatically
+- `noise`
+  - the stock rallied later, but the original setup still looked weak, incomplete, or unreliable
+  - useful as a reminder that not every missed winner should have been bought
+
+The classifier is deterministic and fully inside Rails. It uses explainable fields such as:
+
+- `deterministic_score`
+- `momentum_score`
+- `breakout_score`
+- `reward_risk_ratio`
+- `quote_quality`
+- `decision`
+- trade presence
+- `current_return_pct`
+- `max_gain_seen_pct`
+- `max_drawdown_seen_pct`
+
+By default the report reviews the last `14` days, but it can also be filtered by strategy type, theme, and source.
+
+If a missed winner was already flagged as a `Starter Candidate` or had a strong `pre_breakout_score`, the review can use that as additional evidence for `high_quality_miss` or `early_move` without automatically treating every winner as a system mistake.
+
+`max_gain_seen_pct` is audited against the original `chartinglens_entry_price`, not the first tracked snapshot. The intended formula is:
+
+`((max_tracked_price - chartinglens_entry_price) / chartinglens_entry_price) * 100`
+
+That keeps the review from overstating gains when early snapshots, low-priced stubs, or bad denominators would otherwise distort the result.
+
+## System Tuning Suggestions
+
+Signal Journal also includes a deterministic system-tuning page at `/review/system_tuning`.
+
+This feature looks at recent:
+
+- missed winners
+- acted trades
+- watch / buy_now / skip behavior
+- starter-candidate behavior
+- quote quality
+- staleness
+- reward / risk
+
+Then Rails generates a short list of explainable suggestions such as:
+
+- consider reviewing a starter-candidate threshold
+- consider penalizing low win-rate watch names more strongly
+- continue suppressing noisy low-quality setups
+- continue treating incomplete-data rows cautiously
+
+Important guardrails:
+
+- suggestions are deterministic and rule-based
+- the app does not auto-change thresholds
+- the page is for pattern review, not hidden optimization
+- “keep current behavior” suggestions are intentional, so the system does not sound like it always wants to fiddle with the engine
+
+Use System Tuning Suggestions alongside Missed Winners Review: the missed-winners page shows what kind of names got away, while the tuning page suggests whether the rules appear too strict, appropriately selective, or in need of a small targeted adjustment.
 
 ## Testing
 
@@ -220,7 +347,7 @@ Test isolation notes:
 Coverage includes:
 
 - Model behavior for `SignalRecommendation`, `Trade`, and `SignalAnalysis`
-- Deterministic signal scoring
+- Deterministic multi-strategy scoring
 - AI fallback behavior when analysis is unconfigured
 - Price refresh and backfill jobs
 - ChartingLens parsing
@@ -246,7 +373,7 @@ Coverage includes:
 ## Database Tables
 
 - `signal_recommendations`: imported signals, status, decisions, and latest price fields
-- `signal_analyses`: persisted daily analysis output and optional AI enrichment
+- `signal_analyses`: persisted daily analysis output, strategy-aware scoring, theme alignment, and optional AI enrichment
 - `trades`: user-managed trade records
 - `trade_fills`: partial fills for trades
 - `price_snapshots`: tracked price history

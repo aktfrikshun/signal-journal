@@ -31,7 +31,7 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Analyze Today's Signals", response.body
     assert_match "1 signals", response.body
-    assert_match "Background pricing refresh updates up to 8 stale symbols every 15 minutes", response.body
+    assert_match "Strategy mix", response.body
   end
 
   test "run_today persists analysis records and redirects back" do
@@ -50,6 +50,7 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
     assert_equal @signal, analysis.signal_recommendation
     assert_equal Date.current, analysis.analysis_date
     assert_includes %w[buy_now watch skip], analysis.recommendation
+    assert_includes %w[early optimal late], analysis.entry_timing
     assert analysis.summary.present?
   ensure
     ENV["ANALYSIS_AI_ENABLED"] = original_enabled
@@ -81,10 +82,44 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
     get today_chloe_brief_path
 
     assert_response :success
-    assert_match "Prepare Chloe Brief", response.body
+    assert_match "Breakout Chloe Brief", response.body
     assert_match "Copy for Chloe", response.body
-    assert_match "Signal Journal Chloe Brief", response.body
+    assert_match "Breakout Chloe Brief", response.body
     assert_match "NVDA", response.body
+  end
+
+  test "today page highlights starter candidates" do
+    SignalAnalysis.create!(
+      signal_recommendation: @signal,
+      analysis_date: Date.current,
+      source: "rules",
+      recommendation: "watch",
+      confidence: "medium",
+      deterministic_score: 62,
+      ranking_score: 62,
+      momentum_score: 24,
+      breakout_score: 12,
+      pre_breakout_score: 56,
+      starter_candidate: true,
+      starter_candidate_reasons: ["Setup quality is already strong", "Momentum is close to confirmation"].to_json,
+      buy_now_eligible: false,
+      summary: "Strong setup quality and momentum, but breakout confirmation has not triggered yet.",
+      good_reasons: ["Solid setup"].to_json,
+      bad_reasons: ["Needs confirmation"].to_json,
+      what_to_watch: ["Track resistance"].to_json,
+      metadata: {
+        quote_provider: "twelvedata",
+        quote_fallback_used: false,
+        quote_quality: "ok"
+      }.to_json
+    )
+
+    get today_signal_analysis_path
+
+    assert_response :success
+    assert_match "Starter candidates", response.body
+    assert_match "Starter Candidate", response.body
+    assert_match "Pre-breakout", response.body
   end
 
   test "run_today analyzes existing prices without forcing a refresh" do

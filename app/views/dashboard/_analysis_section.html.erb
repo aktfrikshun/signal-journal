@@ -1,0 +1,21 @@
+<div style="border:1px solid #ddd; border-radius:8px; padding:16px; background:#fafafa;">
+  <h3 style="margin-top:0;"><%= title %></h3>
+  <% if analyses.any? %>
+    <ul style="margin:0; padding-left:18px;">
+      <% analyses.each do |analysis| %>
+        <li style="margin-bottom:10px;">
+          <%= link_to analysis.signal_recommendation.symbol, signal_recommendation_path(analysis.signal_recommendation) %>
+          <small>
+            <%= analysis_display_recommendation(analysis) %>,
+            <%= strategy_type_label(analysis.strategy_type || analysis.signal_recommendation.strategy_type) %>,
+            <%= analysis.entry_timing.to_s.humanize.presence || "n/a" %>,
+            score <%= number_with_precision(analysis.ranking_score, precision: 0) %>
+          </small><br>
+          <span style="color:#555;"><%= analysis.summary %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p style="margin:0; color:#555;"><%= empty_message %></p>
+  <% end %>
+</div>

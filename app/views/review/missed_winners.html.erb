@@ -1,0 +1,104 @@
+<h1>Missed Winners Review</h1>
+
+<div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #1976d2; background: #f5f9ff;">
+  This report is for system learning, not hindsight blame. It only looks at non-acted names that later became meaningful winners, then classifies whether they were strong misses, early moves, or mostly noise.
+</div>
+
+<%= form_with url: review_missed_winners_path, method: :get, local: true do |f| %>
+  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px; align-items:end;">
+    <div>
+      <%= f.label :days, "Review window" %><br>
+      <%= f.select :days, options_for_select([[7, 7], [14, 14], [30, 30]], params[:days].presence || @report[:days]), {}, style: "width:100%;" %>
+    </div>
+    <div>
+      <%= f.label :strategy_type %><br>
+      <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, params[:strategy_type]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :theme %><br>
+      <%= f.select :theme, options_for_select(signal_theme_options, params[:theme]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.label :source %><br>
+      <%= f.select :source, options_for_select(signal_source_options, params[:source]), include_blank: true %>
+    </div>
+    <div>
+      <%= f.submit "Run review" %>
+      <%= link_to "Clear", review_missed_winners_path %>
+    </div>
+  </div>
+<% end %>
+
+<div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:30px;">
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Total Missed Winners</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:total_missed_winners] %></p>
+  </div>
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>High-Quality Misses</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:high_quality_miss_count] %></p>
+  </div>
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Early Moves</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:early_move_count] %></p>
+  </div>
+  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
+    <h3>Noise</h3>
+    <p style="font-size: 24px; margin: 0;"><%= @summary[:noise_count] %></p>
+  </div>
+</div>
+
+<% if @rows.empty? %>
+  <p>No missed winners matched this review window and filter set.</p>
+<% else %>
+  <% ["high_quality_miss", "early_move", "noise"].each do |classification| %>
+    <% rows = @grouped_rows.fetch(classification, []) %>
+    <% next if rows.empty? %>
+
+    <section style="margin-bottom:30px;">
+      <h2><%= missed_winner_section_title(classification) %> (<%= rows.size %>)</h2>
+      <p style="margin-top:0; color:#555;"><%= missed_winner_section_description(classification) %></p>
+
+      <% rows.each do |row| %>
+        <div style="border:1px solid #ddd; border-radius:6px; padding:14px; margin-bottom:14px; background:#fafafa;">
+          <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+            <div>
+              <strong><%= link_to row[:symbol], signal_recommendation_path(row[:signal_recommendation]) %></strong>
+              <p style="margin:6px 0 0 0;">
+                <strong><%= strategy_type_label(row[:strategy_type]) %></strong> |
+                <%= theme_label(row[:theme]) %> |
+                <%= source_label(row[:source]) %> |
+                <%= row[:recommendation_date] %>
+              </p>
+            </div>
+            <div style="text-align:right;">
+              <div>
+                <span style="padding:4px 8px; border-radius:999px; background:<%= missed_winner_confidence_color(row[:confidence]) %>; color:white; font-size:12px;">
+                  <%= row[:confidence].to_s.humanize %> confidence
+                </span>
+              </div>
+              <div style="margin-top:6px;"><strong><%= missed_winner_section_title(row[:classification]).singularize %></strong></div>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:8px; font-size:14px; margin-bottom:10px;">
+            <div><strong>Decision:</strong> <%= row[:decision].presence || "undecided" %></div>
+            <div><strong>Deterministic score:</strong> <%= row[:deterministic_score] || "n/a" %></div>
+            <div><strong>Momentum score:</strong> <%= row[:momentum_score] || "n/a" %></div>
+            <div><strong>Breakout score:</strong> <%= row[:breakout_score] || "n/a" %></div>
+            <div><strong>Pre-breakout score:</strong> <%= row[:pre_breakout_score] || "n/a" %></div>
+            <div><strong>Reward/risk:</strong> <%= row[:reward_risk_ratio].present? ? "#{number_with_precision(row[:reward_risk_ratio], precision: 2)}x" : "n/a" %></div>
+            <div><strong>Max gain seen:</strong> <%= row[:max_gain_seen_pct].present? ? number_to_percentage(row[:max_gain_seen_pct], precision: 2) : "n/a" %></div>
+            <div><strong>Current return:</strong> <%= row[:current_return_pct].present? ? number_to_percentage(row[:current_return_pct], precision: 2) : "n/a" %></div>
+            <div><strong>Max drawdown seen:</strong> <%= row[:max_drawdown_seen_pct].present? ? number_to_percentage(row[:max_drawdown_seen_pct], precision: 2) : "n/a" %></div>
+            <div><strong>Quote quality:</strong> <%= row[:quote_quality] %></div>
+            <div><strong>Days tracked:</strong> <%= row[:days_tracked] || "n/a" %></div>
+            <div><strong>Starter candidate:</strong> <%= row[:starter_candidate] ? "yes" : "no" %></div>
+          </div>
+
+          <p style="margin:0;"><strong>Classification reasons:</strong> <%= row[:classification_reasons].join("; ") %></p>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>
