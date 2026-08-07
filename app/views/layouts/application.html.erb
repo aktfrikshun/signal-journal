@@ -8,6 +8,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
+    <%= action_cable_meta_tag %>
 
     <%= yield :head %>
 
@@ -17,28 +18,37 @@
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.9/styles/ag-grid.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.9/styles/ag-theme-quartz.css">
 
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= javascript_importmap_tags %>
   </head>
 
-  <body>
-    <header style="padding:16px; border-bottom:1px solid #ddd; margin-bottom:24px;">
-      <nav style="display:flex; gap:14px; align-items:center;">
-        <strong><%= link_to "Signal Journal", root_path, style: "text-decoration:none; font-size:18px;" %></strong>
-        <%= link_to "Signals", signal_recommendations_path %>
-        <%= link_to "Analyze Today", today_signal_analysis_path %>
-        <%= link_to "Jobs", sidekiq_web_path %>
-        <%= link_to "Trades", trades_path %>
-        <%= link_to "Review", review_path %>
-      </nav>
+  <body class="app-body">
+    <header class="app-topbar">
+      <div class="app-topbar__inner">
+        <nav class="app-nav">
+          <strong class="app-nav__brand"><%= link_to "Signal Journal", root_path %></strong>
+          <%= link_to "Signals", signal_recommendations_path, class: "app-nav__link" %>
+          <%= link_to "Watchlists", watchlists_path, class: "app-nav__link" %>
+          <%= link_to "Today's Analysis", today_signal_analysis_path, class: "app-nav__link" %>
+          <%= link_to "Notifications", system_notifications_path, class: "app-nav__link" %>
+          <%= link_to "Job Status", job_status_path, class: "app-nav__link" %>
+          <%= link_to "Jobs", sidekiq_web_path, class: "app-nav__link" %>
+          <%= link_to "Trades", trades_path, class: "app-nav__link" %>
+          <%= link_to "Review", review_path, class: "app-nav__link" %>
+        </nav>
+      </div>
     </header>
 
-    <div style="max-width:1200px; margin:0 auto; padding:0 16px;">
+    <main class="app-main">
       <% if flash.any? %>
-        <div style="margin-bottom:16px;">
+        <div class="app-flash-stack">
           <% flash.each do |key, value| %>
-            <div style="padding:8px 12px; margin-bottom:8px; border:1px solid #ccc; background:#f8f8f8;">
+            <div class="app-flash app-flash--<%= key %>">
               <strong><%= key.titleize %>:</strong> <%= value %>
             </div>
           <% end %>
@@ -46,6 +56,6 @@
       <% end %>
 
       <%= yield %>
-    </div>
+    </main>
   </body>
 </html>

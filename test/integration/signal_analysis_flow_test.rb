@@ -5,6 +5,8 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
     PriceSnapshot.delete_all
     SignalAnalysis.delete_all
     Trade.delete_all
+    WatchlistMembership.delete_all
+    Watchlist.delete_all
     SignalRecommendation.delete_all
 
     @signal = SignalRecommendation.create!(
@@ -23,15 +25,18 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
       last_price: 106,
       latest_price_at: Time.current
     )
+    watchlist = Watchlist.create!(name: "Daily Focus", active: true, strategy_mode: "trade_setup")
+    watchlist.watchlist_memberships.create!(signal_recommendation: @signal)
   end
 
   test "today page loads" do
     get today_signal_analysis_path
 
     assert_response :success
-    assert_match "Analyze Today's Signals", response.body
-    assert_match "1 signals", response.body
-    assert_match "Strategy mix", response.body
+    assert_match "Today's Analysis", response.body
+    assert_match "Today's signals", response.body
+    assert_match "Strategy mix: Breakout trade: 1", response.body
+    refute_match "Re-run Analysis With Current Prices", response.body
   end
 
   test "run_today persists analysis records and redirects back" do
@@ -166,6 +171,7 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
         last_price: 100.12,
         latest_price_at: Time.current
       )
+      Watchlist.find_by!(name: "Daily Focus").watchlist_memberships.create!(signal_recommendation: signal)
       PriceSnapshot.create!(
         signal_recommendation: signal,
         symbol: signal.symbol,
@@ -232,6 +238,7 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
       last_price: 99,
       latest_price_at: Time.current
     )
+    Watchlist.find_by!(name: "Daily Focus").watchlist_memberships.create!(signal_recommendation: fallback_signal)
     PriceSnapshot.create!(
       signal_recommendation: fallback_signal,
       symbol: "AAPL",
@@ -263,9 +270,12 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
     get today_signal_analysis_path
 
     assert_response :success
-    assert_match "Real quotes: <strong>50%</strong> (1/2)", response.body
-    assert_match "Fallback quotes: <strong>50%</strong> (1/2)", response.body
-    assert_match "Providers: <strong>twelvedata: 2</strong>", response.body
+    assert_match "Real quotes", response.body
+    assert_match "50%", response.body
+    assert_match "1/2", response.body
+    assert_match "Fallback quotes", response.body
+    assert_match "Providers", response.body
+    assert_match "twelvedata: 2", response.body
   end
 
   test "today page flags saved analysis as stale when prices changed after the last run" do
@@ -307,7 +317,7 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match "Saved analysis is out of date.", response.body
-    assert_match "Re-run Analysis With Current Prices", response.body
+    assert_match "The scheduler will refresh recommendations using current pricing on the next analysis cycle.", response.body
     refute_match "Quote refresh relied heavily on fallback or stub data (1/1 symbols).", response.body
   end
 
@@ -356,6 +366,8 @@ class SignalAnalysisFlowTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     refute_match "Quote refresh warning:", response.body
-    assert_match "Real quotes: <strong>100%</strong> (1/1)", response.body
+    assert_match "Real quotes", response.body
+    assert_match "100%", response.body
+    assert_match "1/1", response.body
   end
 end

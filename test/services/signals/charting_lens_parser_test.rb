@@ -87,4 +87,26 @@ class Signals::ChartingLensParserTest < ActiveSupport::TestCase
     assert_equal 165.00, aapl_signal[:target_price]
     assert aapl_signal[:signal_snapshot].present?
   end
+
+  test "parses newer ChartingLens phrasing for support and breakout resistance" do
+    sample_text = <<~TEXT
+      Active - In Profit
+      NCLH
+      📈
+      Entry Score: 80
+      Entry: $20.16 on 2026-04-08 | Held: 0d
+      PE: 21.9|Analyst Upside: +29.3%
+      +0%($20.16)
+      TP: $22.18 (+10%) | SL: $19.15 (-5%)
+      Currently at $20.16, it’s positioned well above the $18.07 support (4 touches). A breakout above $20.82 resistance could provide momentum for a further rally.
+      Historical: 80% win rate across 10 similar trades
+    TEXT
+
+    result = Signals::ChartingLensParser.parse(sample_text).first
+
+    assert_equal "NCLH", result[:symbol]
+    assert_equal 18.07, result[:support_price]
+    assert_equal 20.82, result[:resistance_price]
+    assert_equal 80.0, result[:win_rate]
+  end
 end

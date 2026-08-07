@@ -1,114 +1,183 @@
-<h1>Review & Analytics</h1>
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Review & Learning</div>
+      <h1 class="app-page-title">Review & Analytics</h1>
+      <p class="app-page-subtitle">A cleaner analyst workspace for learning loops, skipped-idea review, and trade quality tracking.</p>
+    </div>
 
-<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
-  <%= link_to "Missed Winners Review", review_missed_winners_path, class: "button" %>
-  <%= link_to "System Tuning Suggestions", review_system_tuning_path, class: "button" %>
-</div>
+    <div class="app-actions">
+      <%= link_to "Missed Winners Review", review_missed_winners_path, class: "app-button app-button--primary" %>
+      <%= link_to "System Tuning Suggestions", review_system_tuning_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
 
-<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 30px;">
-  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; min-width: 200px;">
-    <h3>Acted vs Skipped</h3>
-    <p>Acted: <%= @acted_vs_skipped[:acted] %></p>
-    <p>Skipped: <%= @acted_vs_skipped[:skipped] %></p>
-  </div>
-</div>
+  <section class="app-stat-grid app-stat-grid--dense">
+    <div class="app-stat-card">
+      <h3>Acted</h3>
+      <p class="app-stat-card__value"><%= @acted_vs_skipped[:acted] %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Skipped</h3>
+      <p class="app-stat-card__value"><%= @acted_vs_skipped[:skipped] %></p>
+    </div>
+  </section>
 
-<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-bottom: 30px;">
-  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; flex: 1; min-width: 300px;">
-    <h3>Best Skipped Ideas</h3>
-    <ul>
-      <% @best_skipped_ideas.each do |rec| %>
-        <li>
-          <%= link_to rec.symbol, signal_recommendation_path(rec) %> -
-          <%= rec.strategy_type.to_s.humanize %> /
-          Paper Return: <%= number_to_percentage(rec.paper_return_pct, precision: 2) %>
-        </li>
-      <% end %>
-    </ul>
-  </div>
-
-  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; flex: 1; min-width: 300px;">
-    <h3>Worst Trades</h3>
-    <ul>
-      <% @worst_trades.each do |trade| %>
-        <li>
-          <%= link_to trade.signal_recommendation.symbol, trade_path(trade) %> -
-          Unrealized: <%= number_to_percentage(trade.unrealized_result_pct, precision: 2) %>
-        </li>
-      <% end %>
-    </ul>
-  </div>
-
-  <div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; flex: 1; min-width: 300px;">
-    <h3>Best Trades</h3>
-    <ul>
-      <% @best_trades.each do |trade| %>
-        <li>
-          <%= link_to trade.signal_recommendation.symbol, trade_path(trade) %> -
-          Unrealized: <%= number_to_percentage(trade.unrealized_result_pct, precision: 2) %>
-        </li>
-      <% end %>
-    </ul>
-  </div>
-</div>
-
-<div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px; margin-bottom: 30px;">
-  <h3>Open Trade Summary</h3>
-  <table style="width: 100%; border-collapse: collapse;">
-    <thead>
-      <tr style="border-bottom: 1px solid #ccc;">
-        <th style="text-align: left; padding: 8px;">Ticker</th>
-        <th style="text-align: left; padding: 8px;">Strategy</th>
-        <th style="text-align: left; padding: 8px;">Entry Price</th>
-        <th style="text-align: left; padding: 8px;">Current Price</th>
-        <th style="text-align: left; padding: 8px;">Unrealized %</th>
-      </tr>
-    </thead>
-    <tbody>
-      <% @open_trade_summary.each do |summary| %>
-        <tr style="border-bottom: 1px solid #ddd;">
-          <td style="padding: 8px;"><%= link_to summary[:trade].signal_recommendation.symbol, trade_path(summary[:trade]) %></td>
-          <td style="padding: 8px;"><%= summary[:trade].signal_recommendation.strategy_type.to_s.humanize %></td>
-          <td style="padding: 8px;"><%= number_to_currency(summary[:trade].entry_price) %></td>
-          <td style="padding: 8px;"><%= number_to_currency(summary[:trade].signal_recommendation.last_price) %></td>
-          <td style="padding: 8px;"><%= number_to_percentage(summary[:unrealized_pct], precision: 2) if summary[:unrealized_pct] %></td>
-        </tr>
-      <% end %>
-    </tbody>
-  </table>
-</div>
-
-<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:20px; margin-bottom:30px;">
-  <div style="border:1px solid #ccc; padding:15px; border-radius:5px;">
-    <h3>By Strategy Type</h3>
-    <% @strategy_groups.each do |strategy, recommendations| %>
-      <div style="margin-bottom:10px;">
-        <strong><%= strategy.to_s.humanize %> (<%= recommendations.size %>)</strong>
-        <p style="margin:6px 0 0 0;"><%= recommendations.first(5).map(&:symbol).join(", ") %></p>
+  <section class="app-grid app-grid--three">
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Best Skipped Ideas</h2>
+          <p class="app-section-subtitle">Names that worked despite being passed over.</p>
+        </div>
       </div>
-    <% end %>
-  </div>
+      <% if @best_skipped_ideas.any? %>
+        <ul class="app-list">
+          <% @best_skipped_ideas.each do |rec| %>
+            <li>
+              <%= link_to rec.symbol, signal_recommendation_path(rec) %> ·
+              <%= rec.strategy_type.to_s.humanize %> ·
+              <%= number_to_percentage(rec.paper_return_pct, precision: 2) %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <div class="app-empty-state">No standout skipped ideas yet.</div>
+      <% end %>
+    </div>
 
-  <div style="border:1px solid #ccc; padding:15px; border-radius:5px;">
-    <h3>By Theme</h3>
-    <% @theme_groups.each do |theme, recommendations| %>
-      <div style="margin-bottom:10px;">
-        <strong><%= theme.to_s.humanize %> (<%= recommendations.size %>)</strong>
-        <p style="margin:6px 0 0 0;"><%= recommendations.first(5).map(&:symbol).join(", ") %></p>
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Worst Trades</h2>
+          <p class="app-section-subtitle">Open positions with the weakest current outcome.</p>
+        </div>
       </div>
-    <% end %>
-  </div>
-</div>
+      <% if @worst_trades.any? %>
+        <ul class="app-list">
+          <% @worst_trades.each do |trade| %>
+            <li><%= link_to trade.signal_recommendation.symbol, trade_path(trade) %> · <%= number_to_percentage(trade.unrealized_result_pct, precision: 2) %></li>
+          <% end %>
+        </ul>
+      <% else %>
+        <div class="app-empty-state">No weak open trades surfaced.</div>
+      <% end %>
+    </div>
 
-<div style="border: 1px solid #ccc; padding: 15px; border-radius: 5px;">
-  <h3>Recommendations Needing Attention</h3>
-  <ul>
-    <% @recommendations_needing_attention.each do |rec| %>
-      <li>
-        <%= link_to rec.symbol, signal_recommendation_path(rec) %> -
-        <%= rec.strategy_type.to_s.humanize %> / <%= rec.theme.to_s.humanize %>
-        <small><%= rec.created_at.strftime("%m/%d/%Y") %></small>
-      </li>
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Best Trades</h2>
+          <p class="app-section-subtitle">Open positions currently working best.</p>
+        </div>
+      </div>
+      <% if @best_trades.any? %>
+        <ul class="app-list">
+          <% @best_trades.each do |trade| %>
+            <li><%= link_to trade.signal_recommendation.symbol, trade_path(trade) %> · <%= number_to_percentage(trade.unrealized_result_pct, precision: 2) %></li>
+          <% end %>
+        </ul>
+      <% else %>
+        <div class="app-empty-state">No strong open trades surfaced.</div>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Open Trade Summary</h2>
+        <p class="app-section-subtitle">An AG Grid-enhanced summary of currently open positions.</p>
+      </div>
+    </div>
+
+    <% if @open_trade_summary.any? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="360px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="ticker">Ticker</th>
+                <th data-field="strategy">Strategy</th>
+                <th data-field="entry_price" data-type="number">Entry Price</th>
+                <th data-field="current_price" data-type="number">Current Price</th>
+                <th data-field="unrealized" data-type="number">Unrealized %</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @open_trade_summary.each do |summary| %>
+                <tr>
+                  <td><%= link_to summary[:trade].signal_recommendation.symbol, trade_path(summary[:trade]) %></td>
+                  <td><%= summary[:trade].signal_recommendation.strategy_type.to_s.humanize %></td>
+                  <td><%= number_to_currency(summary[:trade].entry_price) %></td>
+                  <td><%= number_to_currency(summary[:trade].signal_recommendation.last_price) %></td>
+                  <td><%= number_to_percentage(summary[:unrealized_pct], precision: 2) if summary[:unrealized_pct] %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">No open trades available for summary yet.</div>
     <% end %>
-  </ul>
+  </section>
+
+  <section class="app-grid app-grid--two">
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>By Strategy Type</h2>
+          <p class="app-section-subtitle">Where your current journal is concentrated.</p>
+        </div>
+      </div>
+      <div class="app-definition-grid">
+        <% @strategy_groups.each do |strategy, recommendations| %>
+          <div class="app-definition-card">
+            <strong><%= strategy.to_s.humanize %> (<%= recommendations.size %>)</strong>
+            <div><%= recommendations.first(5).map(&:symbol).join(", ") %></div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>By Theme</h2>
+          <p class="app-section-subtitle">A quick theme-level concentration check.</p>
+        </div>
+      </div>
+      <div class="app-definition-grid">
+        <% @theme_groups.each do |theme, recommendations| %>
+          <div class="app-definition-card">
+            <strong><%= theme.to_s.humanize %> (<%= recommendations.size %>)</strong>
+            <div><%= recommendations.first(5).map(&:symbol).join(", ") %></div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <section class="app-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Recommendations Needing Attention</h2>
+        <p class="app-section-subtitle">Signals that still deserve a decision or a closer look.</p>
+      </div>
+    </div>
+    <% if @recommendations_needing_attention.any? %>
+      <ul class="app-list">
+        <% @recommendations_needing_attention.each do |rec| %>
+          <li>
+            <%= link_to rec.symbol, signal_recommendation_path(rec) %> ·
+            <%= rec.strategy_type.to_s.humanize %> / <%= theme_label(rec.theme) %>
+            <span class="app-subtle"><%= rec.created_at.strftime("%m/%d/%Y") %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <div class="app-empty-state">No recommendations are currently waiting for attention.</div>
+    <% end %>
+  </section>
 </div>

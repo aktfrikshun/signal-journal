@@ -1,0 +1,92 @@
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Primary Workflow</div>
+      <h1 class="app-page-title">Watchlists</h1>
+      <p class="app-page-subtitle">Watchlists are now the active operating surface for refresh, analysis, and daily decision-making.</p>
+    </div>
+    <div class="app-actions">
+      <%= link_to "New Watchlist", new_watchlist_path, class: "app-button app-button--primary" %>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Watchlist Directory</h2>
+        <p class="app-section-subtitle">Each watchlist owns its member symbols, refresh workflow, and analysis view.</p>
+      </div>
+    </div>
+
+    <% if @watchlists.any? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="480px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="name">Name</th>
+                <th data-field="mode">Mode</th>
+                <th data-field="theme">Theme</th>
+                <th data-field="active">Active</th>
+                <th data-field="count" data-type="number">Symbols</th>
+                <th data-field="leader">Top Candidate</th>
+                <th data-field="mix">Recommendation Mix</th>
+                <th data-field="price_refresh">Last Price Refresh</th>
+                <th data-field="analysis_run">Last Analysis</th>
+                <th data-field="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @watchlists.each do |watchlist| %>
+                <% summary = @watchlist_summaries[watchlist] %>
+                <% top_row = watchlist_top_member_row(summary) %>
+                <tr>
+                  <td>
+                    <div class="dashboard-table__symbol">
+                      <%= link_to watchlist.name, watchlist_path(watchlist) %>
+                      <span class="dashboard-table__muted"><%= watchlist.description.to_s.truncate(70) %></span>
+                    </div>
+                  </td>
+                  <td><%= watchlist_strategy_mode_label(watchlist.strategy_mode) %></td>
+                  <td><%= theme_label(watchlist.theme) %></td>
+                  <td><span class="<%= watchlist.active? ? 'dashboard-pill dashboard-pill--success' : 'dashboard-pill dashboard-pill--muted' %>"><%= watchlist.active? ? "Active" : "Inactive" %></span></td>
+                  <td><%= watchlist.signal_recommendations.size %></td>
+                  <td>
+                    <% if top_row.present? %>
+                      <div class="dashboard-table__symbol">
+                        <span>
+                          <%= link_to top_row[:signal].symbol, signal_recommendation_path(top_row[:signal]) %>
+                          <span class="<%= watchlist_member_action_badge_class(top_row) %>"><%= watchlist_member_action_label(top_row) %></span>
+                        </span>
+                        <span class="dashboard-table__muted">
+                          <%= watchlist_member_recommendation_label(top_row) %>
+                          <% if top_row[:ranking_score].present? %>
+                            · Score <%= number_with_precision(top_row[:ranking_score], precision: 0) %>
+                          <% end %>
+                        </span>
+                      </div>
+                    <% else %>
+                      <span class="dashboard-table__muted">No analyzed members yet</span>
+                    <% end %>
+                  </td>
+                  <td><%= watchlist_mix_label(summary) %></td>
+                  <td><%= watchlist.last_price_refresh_at.present? ? price_last_updated_timestamp_label(watchlist.last_price_refresh_at) : "Not refreshed yet" %></td>
+                  <td><%= watchlist.last_analysis_run_at.present? ? price_last_updated_timestamp_label(watchlist.last_analysis_run_at) : "Not analyzed yet" %></td>
+                  <td>
+                    <div class="app-table-actions">
+                      <%= link_to "Open", watchlist_path(watchlist), class: "dashboard-link" %>
+                      <%= link_to "Analysis", analysis_watchlist_path(watchlist), class: "dashboard-link" %>
+                      <%= link_to "Edit", edit_watchlist_path(watchlist), class: "dashboard-link" %>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">No watchlists yet. Create one to define the symbols that should receive active attention.</div>
+    <% end %>
+  </section>
+</div>

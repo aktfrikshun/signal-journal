@@ -35,6 +35,8 @@ class SignalRecommendation < ApplicationRecord
   has_one :trade, dependent: :destroy
   has_many :price_snapshots, dependent: :destroy
   has_many :signal_analyses, dependent: :destroy
+  has_many :watchlist_memberships, dependent: :destroy
+  has_many :watchlists, through: :watchlist_memberships
 
   enum :status, {
     new: "new",
@@ -62,9 +64,13 @@ class SignalRecommendation < ApplicationRecord
   validates :asset_intensity_score, inclusion: { in: 0..3 }, allow_nil: true
   validates :dividend_growth_years, numericality: { greater_than_or_equal_to: 0, only_integer: true }, allow_nil: true
   validates :dividend_yield, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :dividend_growth_rate, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :payout_ratio, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 100 }, allow_nil: true
+  validates :price_return_1y, :price_return_3y, :total_return_1y, :total_return_3y, numericality: true, allow_nil: true
 
   before_validation :normalize_symbol
   before_validation :apply_defaults
+  after_commit :ensure_charting_lens_watchlist_membership, on: :create
 
   scope :active, -> { where.not(status: [:closed, :expired]) }
   scope :tracked, -> {
@@ -77,6 +83,7 @@ class SignalRecommendation < ApplicationRecord
     types = strategy_types_for_group(group)
     types.present? ? where(strategy_type: types) : none
   }
+  scope :watchlisted, -> { joins(:watchlists).merge(Watchlist.active).distinct }
 
   def self.strategy_group_for(strategy_type)
     normalized = strategy_type.to_s
@@ -198,5 +205,14 @@ class SignalRecommendation < ApplicationRecord
     self.theme = "general" if theme.blank?
     self.sub_theme = "unknown" if sub_theme.blank?
     self.source = "ChartingLens" if source.blank?
+  end
+
+  def ensure_charting_lens_watchlist_membership
+    return unless source == "ChartingLens"
+
+    watchlist = Watchlist.charting_lens_watchlist!
+    return if watchlist.auto_add_excluded?(symbol)
+
+    WatchlistMembership.find_or_create_by!(watchlist: watchlist, signal_recommendation: self)
   end
 end

@@ -1,0 +1,96 @@
+<%= form_with model: trade, local: true do |f| %>
+  <% if trade.errors.any? %>
+    <div class="app-callout app-callout--danger">
+      <strong><%= pluralize(trade.errors.count, "error") %> prohibited this trade from saving:</strong>
+      <ul class="app-list">
+        <% trade.errors.full_messages.each do |msg| %>
+          <li><%= msg %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <section class="app-form-shell">
+    <div class="app-form-shell__section">
+      <h2 class="app-form-shell__section-title">Trade Setup</h2>
+      <p class="app-form-shell__section-copy">Link the trade to a signal and capture the initial execution plan.</p>
+
+      <div class="app-form-grid">
+        <div class="app-form-field">
+          <%= f.label :signal_recommendation_id, "Signal" %>
+          <%= f.collection_select :signal_recommendation_id, SignalRecommendation.order(:symbol), :id, :symbol, include_blank: false %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :broker %>
+          <%= f.text_field :broker %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :state %>
+          <%= f.select :state, options_for_select(Trade.states.keys.map { |value| [value.humanize, value] }, trade.state.presence || "open") %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :opened_at %>
+          <%= f.datetime_field :opened_at %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :closed_at %>
+          <%= f.datetime_field :closed_at %>
+        </div>
+      </div>
+    </div>
+
+    <div class="app-form-shell__section">
+      <h3 class="app-form-shell__section-title">Execution Data</h3>
+      <div class="app-form-grid">
+        <div class="app-form-field">
+          <%= f.label :entry_price %>
+          <%= f.number_field :entry_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :initial_quantity %>
+          <%= f.number_field :initial_quantity, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :stop_price %>
+          <%= f.number_field :stop_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :target_price %>
+          <%= f.number_field :target_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :exit_price %>
+          <%= f.number_field :exit_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :exit_quantity %>
+          <%= f.number_field :exit_quantity, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :result_amount %>
+          <%= f.number_field :result_amount, step: 0.01 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :result_percent %>
+          <%= f.number_field :result_percent, step: 0.01 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :exit_reason %>
+          <%= f.text_field :exit_reason %>
+        </div>
+      </div>
+    </div>
+
+    <div class="app-form-shell__section">
+      <div class="app-form-field">
+        <%= f.label :notes %>
+        <%= f.text_area :notes, rows: 5 %>
+      </div>
+    </div>
+
+    <div class="app-form-actions">
+      <%= f.submit class: "app-button app-button--primary" %>
+      <%= link_to "Back to Trades", trades_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
+<% end %>

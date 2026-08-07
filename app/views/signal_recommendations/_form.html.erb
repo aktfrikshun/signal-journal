@@ -1,8 +1,8 @@
 <%= form_with model: signal_recommendation, local: true do |f| %>
   <% if signal_recommendation.errors.any? %>
-    <div style="color: red; margin-bottom: 16px;">
-      <h2><%= pluralize(signal_recommendation.errors.count, "error") %> prohibited this signal from saving:</h2>
-      <ul>
+    <div class="app-callout app-callout--danger">
+      <strong><%= pluralize(signal_recommendation.errors.count, "error") %> prohibited this signal from saving:</strong>
+      <ul class="app-list">
         <% signal_recommendation.errors.full_messages.each do |msg| %>
           <li><%= msg %></li>
         <% end %>
@@ -10,130 +10,198 @@
     </div>
   <% end %>
 
-  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
-    <div>
-      <%= f.label :symbol %><br>
-      <%= f.text_field :symbol, style: "width:100%;" %>
+  <section class="app-form-shell">
+    <div class="app-form-shell__section">
+      <h2 class="app-form-shell__section-title">Core Signal Details</h2>
+      <p class="app-form-shell__section-copy">Capture the original signal, source metadata, and decision state in a consistent structure.</p>
+
+      <div class="app-form-grid">
+        <div class="app-form-field">
+          <%= f.label :symbol %>
+          <%= f.text_field :symbol %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :recommendation_date %>
+          <%= f.date_field :recommendation_date %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :source %>
+          <%= f.select :source, options_for_select(signal_source_options, f.object.source.presence || "ChartingLens") %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :status %>
+          <%= f.select :status, options_for_select(SignalRecommendation.statuses.keys.map { |value| [value.humanize, value] }, f.object.status.presence || "new") %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :signal_type %>
+          <%= f.text_field :signal_type %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :decision %>
+          <%= f.select :decision, options_for_select(SignalRecommendation.decisions.keys.map { |value| [value.humanize, value] }, f.object.decision), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :entry_score %>
+          <%= f.number_field :entry_score, step: 1 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :win_rate %>
+          <%= f.number_field :win_rate, step: 0.01 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :analyst_upside %>
+          <%= f.number_field :analyst_upside, step: 0.01 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :held_days %>
+          <%= f.number_field :held_days, step: 1 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :personal_rating %>
+          <%= f.number_field :personal_rating, step: 1 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :first_seen_at %>
+          <%= f.datetime_field :first_seen_at %>
+        </div>
+      </div>
     </div>
-    <div>
-      <%= f.label :recommendation_date %><br>
-      <%= f.date_field :recommendation_date, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :source %><br>
-      <%= f.select :source, options_for_select(signal_source_options, f.object.source.presence || "ChartingLens"), {}, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :status %><br>
-      <%= f.select :status, options_for_select(SignalRecommendation.statuses.keys.map { |value| [value.humanize, value] }, f.object.status.presence || "new"), {}, style: "width:100%;" %>
-    </div>
+
     <% if signal_recommendation_supports_extended_fields?(f.object) %>
-      <div>
-        <%= f.label :strategy_type %><br>
-        <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, signal_attribute_value(f.object, :strategy_type, "breakout_trade")), {}, style: "width:100%;" %>
-      </div>
-      <div>
-        <%= f.label :theme %><br>
-        <%= f.select :theme, options_for_select(signal_theme_options, signal_attribute_value(f.object, :theme, "general")), {}, style: "width:100%;" %>
-      </div>
-      <div>
-        <%= f.label :sub_theme %><br>
-        <%= f.select :sub_theme, options_for_select(signal_sub_theme_options, signal_attribute_value(f.object, :sub_theme, "unknown")), {}, style: "width:100%;" %>
-      </div>
-      <div>
-        <%= f.label :asset_intensity_score %><br>
-        <%= f.select :asset_intensity_score, options_for_select([["0 - Software/services", 0], ["1 - Mixed exposure", 1], ["2 - Builds projects", 2], ["3 - Owns hard assets", 3]], signal_attribute_value(f.object, :asset_intensity_score)), { include_blank: true }, style: "width:100%;" %>
-      </div>
-      <div>
-        <%= f.label :dividend_yield %><br>
-        <%= f.number_field :dividend_yield, step: 0.01, style: "width:100%;" %>
-      </div>
-      <div>
-        <%= f.label :dividend_growth_years %><br>
-        <%= f.number_field :dividend_growth_years, step: 1, min: 0, style: "width:100%;" %>
+      <div class="app-form-shell__section">
+        <h3 class="app-form-shell__section-title">Strategy Classification</h3>
+        <p class="app-form-shell__section-copy">Keep strategy, theme, and compounder-related context explicit so the dashboard can rank and explain ideas cleanly.</p>
+
+        <div class="app-form-grid">
+          <div class="app-form-field">
+            <%= f.label :strategy_type %>
+            <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, signal_attribute_value(f.object, :strategy_type, "breakout_trade")) %>
+          </div>
+          <div class="app-form-field">
+            <%= f.label :theme %>
+            <%= f.select :theme, options_for_select(signal_theme_options, signal_attribute_value(f.object, :theme, "general")) %>
+          </div>
+          <div class="app-form-field">
+            <%= f.label :sub_theme %>
+            <%= f.select :sub_theme, options_for_select(signal_sub_theme_options, signal_attribute_value(f.object, :sub_theme, "unknown")) %>
+          </div>
+          <div class="app-form-field">
+            <%= f.label :asset_intensity_score %>
+            <%= f.select :asset_intensity_score, options_for_select([["0 - Software/services", 0], ["1 - Mixed exposure", 1], ["2 - Builds projects", 2], ["3 - Owns hard assets", 3]], signal_attribute_value(f.object, :asset_intensity_score)), include_blank: true %>
+          </div>
+          <% if signal_attribute_available?(f.object, :dividend_yield) %>
+            <div class="app-form-field">
+              <%= f.label :dividend_yield %>
+              <%= f.number_field :dividend_yield, step: 0.01 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :dividend_growth_years) %>
+            <div class="app-form-field">
+              <%= f.label :dividend_growth_years %>
+              <%= f.number_field :dividend_growth_years, step: 1, min: 0 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :dividend_growth_rate) %>
+            <div class="app-form-field">
+              <%= f.label :dividend_growth_rate, "Dividend growth rate (%)" %>
+              <%= f.number_field :dividend_growth_rate, step: 0.01 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :payout_ratio) %>
+            <div class="app-form-field">
+              <%= f.label :payout_ratio, "Payout ratio (%)" %>
+              <%= f.number_field :payout_ratio, step: 0.01 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :price_return_1y) %>
+            <div class="app-form-field">
+              <%= f.label :price_return_1y, "Price return 1Y (%)" %>
+              <%= f.number_field :price_return_1y, step: 0.01 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :price_return_3y) %>
+            <div class="app-form-field">
+              <%= f.label :price_return_3y, "Price return 3Y (%)" %>
+              <%= f.number_field :price_return_3y, step: 0.01 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :total_return_1y) %>
+            <div class="app-form-field">
+              <%= f.label :total_return_1y, "Total return 1Y (%)" %>
+              <%= f.number_field :total_return_1y, step: 0.01 %>
+            </div>
+          <% end %>
+          <% if signal_attribute_available?(f.object, :total_return_3y) %>
+            <div class="app-form-field">
+              <%= f.label :total_return_3y, "Total return 3Y (%)" %>
+              <%= f.number_field :total_return_3y, step: 0.01 %>
+            </div>
+          <% end %>
+        </div>
       </div>
     <% end %>
-    <div>
-      <%= f.label :signal_type %><br>
-      <%= f.text_field :signal_type, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :entry_score %><br>
-      <%= f.number_field :entry_score, step: 1, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :win_rate %><br>
-      <%= f.number_field :win_rate, step: 0.01, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :analyst_upside %><br>
-      <%= f.number_field :analyst_upside, step: 0.01, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :chartinglens_entry_price %><br>
-      <%= f.number_field :chartinglens_entry_price, step: 0.0001, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :target_price %><br>
-      <%= f.number_field :target_price, step: 0.0001, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :stop_loss_price %><br>
-      <%= f.number_field :stop_loss_price, step: 0.0001, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :support_price %><br>
-      <%= f.number_field :support_price, step: 0.0001, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :resistance_price %><br>
-      <%= f.number_field :resistance_price, step: 0.0001, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :held_days %><br>
-      <%= f.number_field :held_days, step: 1, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :personal_rating %><br>
-      <%= f.number_field :personal_rating, step: 1, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :decision %><br>
-      <%= f.select :decision, options_for_select(SignalRecommendation.decisions.keys.map { |value| [value.humanize, value] }, f.object.decision), { include_blank: true }, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :first_seen_at %><br>
-      <%= f.datetime_field :first_seen_at, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :last_price %><br>
-      <%= f.number_field :last_price, step: 0.0001, style: "width:100%;" %>
-    </div>
-    <div>
-      <%= f.label :latest_price_at %><br>
-      <%= f.datetime_field :latest_price_at, style: "width:100%;" %>
-    </div>
-  </div>
 
-  <div style="margin-top:12px;">
-    <%= f.label :signal_snapshot %><br>
-    <%= f.text_area :signal_snapshot, rows: 3, style: "width:100%;" %>
-  </div>
+    <div class="app-form-shell__section">
+      <h3 class="app-form-shell__section-title">Price Structure</h3>
 
-  <div style="margin-top:12px;">
-    <%= f.label :thesis %><br>
-    <%= f.text_area :thesis, rows: 3, style: "width:100%;" %>
-  </div>
+      <div class="app-form-grid">
+        <div class="app-form-field">
+          <%= f.label :chartinglens_entry_price %>
+          <%= f.number_field :chartinglens_entry_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :target_price %>
+          <%= f.number_field :target_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :stop_loss_price %>
+          <%= f.number_field :stop_loss_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :support_price %>
+          <%= f.number_field :support_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :resistance_price %>
+          <%= f.number_field :resistance_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :last_price %>
+          <%= f.number_field :last_price, step: 0.0001 %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :latest_price_at %>
+          <%= f.datetime_field :latest_price_at %>
+        </div>
+      </div>
+    </div>
 
-  <div style="margin-top:12px;">
-    <%= f.label :ai_notes %><br>
-    <%= f.text_area :ai_notes, rows: 3, style: "width:100%;" %>
-  </div>
+    <div class="app-form-shell__section">
+      <h3 class="app-form-shell__section-title">Narrative Notes</h3>
 
-  <div style="margin-top:12px;">
-    <%= f.label :decision_notes %><br>
-    <%= f.text_area :decision_notes, rows: 3, style: "width:100%;" %>
-  </div>
+      <div class="app-form-grid">
+        <div class="app-form-field" style="grid-column: 1 / -1;">
+          <%= f.label :signal_snapshot %>
+          <%= f.text_area :signal_snapshot, rows: 5 %>
+        </div>
+        <div class="app-form-field" style="grid-column: 1 / -1;">
+          <%= f.label :thesis %>
+          <%= f.text_area :thesis, rows: 4 %>
+        </div>
+        <div class="app-form-field" style="grid-column: 1 / -1;">
+          <%= f.label :ai_notes %>
+          <%= f.text_area :ai_notes, rows: 4 %>
+        </div>
+        <div class="app-form-field" style="grid-column: 1 / -1;">
+          <%= f.label :decision_notes %>
+          <%= f.text_area :decision_notes, rows: 4 %>
+        </div>
+      </div>
+    </div>
 
-  <div style="margin-top:16px;"><%= f.submit %></div>
+    <div class="app-form-actions">
+      <%= f.submit class: "app-button app-button--primary" %>
+      <%= link_to "Back", signal_recommendations_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
 <% end %>

@@ -38,8 +38,10 @@ class SignalRecommendationsFilteringTest < ActionDispatch::IntegrationTest
     get signal_recommendations_path(strategy_group: "trade_setup")
 
     assert_response :success
-    assert_match "NVDA", response.body
-    refute_match "PWR", response.body
+    assert_match %r{href="/signal_recommendations/\d+">NVDA</a>}, response.body
+    refute_match %r{href="/signal_recommendations/\d+">PWR</a>}, response.body
     assert_match "Trade setup", response.body
+    assert_match "data-controller=\"ag-grid-table\"", response.body
+    assert_match "Signal Table", response.body
   end
 end

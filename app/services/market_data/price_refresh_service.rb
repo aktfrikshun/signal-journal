@@ -15,12 +15,14 @@ module MarketData
     end
 
     def self.refresh_symbol(symbol)
-      refresh_symbols([symbol])
+      normalized_symbol = normalize_symbols([symbol]).first
+      recommendations = SignalRecommendation.where(symbol: normalized_symbol).order(recommendation_date: :desc, created_at: :desc)
+      new(recommendations: recommendations).refresh.merge(requested_symbol_list: [normalized_symbol])
     end
 
     def self.refresh_symbols(symbols, date: Date.current, stale_only: false)
       normalized_symbols = normalize_symbols(symbols)
-      scope = stale_only ? stale_symbol_scope(date: date) : SignalRecommendation.all
+      scope = stale_only ? stale_symbol_scope(date: date) : refreshable_scope
       recommendations = scope.where(symbol: normalized_symbols).order(recommendation_date: :desc, created_at: :desc)
       new(recommendations: recommendations).refresh.merge(requested_symbol_list: normalized_symbols)
     end
@@ -52,9 +54,35 @@ module MarketData
     end
 
     def self.stale_symbol_scope(date:)
-      SignalRecommendation
-        .tracked
-        .where("latest_price_at IS NULL OR latest_price_at < ?", date.beginning_of_day)
+      refreshable_scope
+        .where(
+          <<~SQL.squish,
+            latest_price_at IS NULL
+            OR latest_price_at < :stale_before
+            OR EXISTS (
+              SELECT 1
+              FROM price_snapshots latest_snapshot
+              WHERE latest_snapshot.signal_recommendation_id = signal_recommendations.id
+                AND latest_snapshot.id = (
+                  SELECT ordered_snapshots.id
+                  FROM price_snapshots ordered_snapshots
+                  WHERE ordered_snapshots.signal_recommendation_id = signal_recommendations.id
+                  ORDER BY ordered_snapshots.created_at DESC, ordered_snapshots.id DESC
+                  LIMIT 1
+                )
+                AND (
+                  latest_snapshot.fallback_used = TRUE
+                  OR latest_snapshot.provider = 'stub'
+                  OR latest_snapshot.quote_quality = 'fallback'
+                )
+            )
+          SQL
+          stale_before: date.beginning_of_day
+        )
+    end
+
+    def self.refreshable_scope
+      SignalRecommendation.joins(:watchlists).merge(Watchlist.active)
     end
 
     def self.normalize_symbols(symbols)
@@ -71,24 +99,23 @@ module MarketData
     def refresh
       return empty_result if @recommendations.empty?
 
-      quote_results = []
+      quote_results = MarketData::QuoteResolver.resolve_many(recommendations: @recommendations)
       updated_symbols = 0
-      quote_map = MarketData::QuoteFetcher.fetch_many(@recommendations.map(&:symbol).uniq)
 
       @recommendations.each do |recommendation|
-        quote = quote_for(recommendation, quote_map)
-        quote_results << quote.merge(signal_recommendation_id: recommendation.id)
+        quote = quote_results.find { |resolved| resolved[:symbol] == recommendation.symbol }
+        persisted_quote = quote.merge(signal_recommendation_id: recommendation.id)
 
-        if quote[:price].blank?
+        if quote[:latest_price].blank?
           Rails.logger.warn(
-            "PriceRefreshService: skipped #{recommendation.symbol} provider=#{quote[:provider]} error=#{quote[:error]}"
+            "PriceRefreshService: unresolved #{recommendation.symbol} status=#{quote[:status]} provider=#{quote[:provider]} reason=#{quote[:failure_reason]}"
           )
           next
         end
 
         persist_quote!(recommendation, quote)
         updated_symbols += 1
-        Rails.logger.info("PriceRefreshService: updated #{recommendation.symbol} price=#{quote[:price]} provider=#{quote[:provider]}")
+        Rails.logger.info("PriceRefreshService: updated #{recommendation.symbol} price=#{quote[:latest_price]} status=#{quote[:status]} provider=#{quote[:provider]}")
       rescue StandardError => e
         Rails.logger.error("PriceRefreshService: failed #{recommendation.symbol} error=#{e.message}")
       end
@@ -103,6 +130,7 @@ module MarketData
         requested_symbols: @recommendations.map(&:symbol).uniq.size,
         updated_symbols: updated_symbols,
         quote_results: quote_results,
+        quote_resolution_stats: quote_quality_summary.slice(:real_quote_count, :fallback_count, :stale_count, :missing_count, :suspect_count, :provider_counts),
         quote_quality_summary: quote_quality_summary
       }
     end
@@ -115,22 +143,9 @@ module MarketData
         requested_symbols: 0,
         updated_symbols: 0,
         quote_results: [],
+        quote_resolution_stats: { real_quote_count: 0, fallback_count: 0, stale_count: 0, missing_count: 0, suspect_count: 0, provider_counts: {} },
         quote_quality_summary: { status: "ok", warnings: [], per_symbol: {} }
       }
-    end
-
-    def quote_for(recommendation, quote_map)
-      quote_map.fetch(recommendation.symbol) do
-        {
-          symbol: recommendation.symbol,
-          price: nil,
-          provider: ENV["MARKET_DATA_PROVIDER"].presence || "stub",
-          fallback_used: true,
-          quote_quality: "fallback",
-          error: "missing_batch_result",
-          warnings: ["No quote returned for #{recommendation.symbol}"]
-        }
-      end
     end
 
     def persist_quote!(recommendation, quote)
@@ -140,17 +155,17 @@ module MarketData
         signal_recommendation: recommendation,
         symbol: quote[:symbol],
         snapshot_at: quote[:as_of],
-        price: quote[:price],
+        price: quote[:latest_price],
         day_high: quote[:day_high],
         day_low: quote[:day_low],
         volume: quote[:volume],
         provider: quote[:provider],
-        fallback_used: quote[:fallback_used] || false,
+        fallback_used: quote[:status] != "real",
         quote_quality: quote[:quote_quality]
       )
 
       recommendation.update!(
-        last_price: quote[:price],
+        last_price: quote[:latest_price],
         latest_price_at: fetched_at
       )
     end

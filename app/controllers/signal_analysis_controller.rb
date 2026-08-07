@@ -23,7 +23,7 @@ class SignalAnalysisController < ApplicationController
     todays_signals = todays_signals_scope.includes(:trade, :price_snapshots)
 
     if todays_signals.empty?
-      flash[:warning] = "No signals imported for today yet."
+      flash[:warning] = "No watchlisted signals imported for today yet."
       redirect_to today_signal_analysis_path
       return
     end
@@ -37,7 +37,7 @@ class SignalAnalysisController < ApplicationController
       quote_quality_summary: quote_quality_summary
     )
     analyzed_signals = Ai::SignalReviewService.review(signals: analyzed_signals)
-    persist_results!(analyzed_signals)
+    Signals::AnalysisPersistence.persist!(analyzed_signals: analyzed_signals, analysis_date: Date.current)
 
     ai_used = analyzed_signals.any? { |analysis| analysis[:source] == "rules+ai" }
     flash[:success] = success_message_for(
@@ -68,6 +68,7 @@ class SignalAnalysisController < ApplicationController
 
   def todays_signals_scope
     SignalRecommendation
+      .watchlisted
       .for_recommendation_date(Date.current)
       .order(:symbol)
   end
@@ -115,58 +116,6 @@ class SignalAnalysisController < ApplicationController
     else
       "Please rank the best candidates for action, explain why each is attractive or risky, and separate watch-only names from any potential action candidates."
     end
-  end
-
-  def persist_results!(analyzed_signals)
-    SignalAnalysis.transaction do
-      SignalAnalysis.for_date(Date.current).where(signal_recommendation_id: analyzed_signals.map { |row| row[:signal_recommendation_id] }).delete_all
-
-      analyzed_signals.each do |analysis_data|
-        recommendation = SignalRecommendation.find(analysis_data[:signal_recommendation_id])
-        recommendation.update!(
-          breakout_trade_score: analysis_data[:breakout_score]&.round,
-          compounder_score: analysis_data[:compounder_score]&.round,
-          theme_alignment_score: analysis_data[:theme_alignment_score]&.round
-        )
-
-        SignalAnalysis.create!(
-          signal_recommendation_id: analysis_data[:signal_recommendation_id],
-          analysis_date: Date.current,
-          source: analysis_data[:source] || "rules",
-          strategy_type: analysis_data[:strategy_type],
-          theme: analysis_data[:theme],
-          ai_model_name: analysis_data[:ai_model_name],
-          recommendation: analysis_data[:recommendation],
-          confidence: analysis_data[:confidence],
-          deterministic_score: analysis_data[:deterministic_score],
-          ranking_score: analysis_data[:ranking_score] || analysis_data[:deterministic_score],
-          momentum_score: analysis_data[:momentum_score],
-          breakout_score: analysis_data[:breakout_score],
-          pre_breakout_score: analysis_data[:pre_breakout_score],
-          compounder_score: analysis_data[:compounder_score],
-          theme_alignment_score: analysis_data[:theme_alignment_score],
-          buy_now_eligible: analysis_data[:buy_now_eligible] || false,
-          starter_candidate: analysis_data[:starter_candidate] || false,
-          starter_candidate_reasons: serialize_text_list(analysis_data[:starter_candidate_reasons]),
-          entry_timing: analysis_data[:entry_timing],
-          analysis_stage: analysis_data[:analysis_stage],
-          reward_risk_ratio: analysis_data[:reward_risk_ratio],
-          paper_return_pct: analysis_data[:paper_return_pct],
-          summary: analysis_data[:summary],
-          good_reasons: serialize_text_list(analysis_data[:good_reasons]),
-          bad_reasons: serialize_text_list(analysis_data[:bad_reasons]),
-          momentum_notes: serialize_text_list(analysis_data[:momentum_notes]),
-          breakout_notes: serialize_text_list(analysis_data[:breakout_notes]),
-          what_to_watch: serialize_text_list(analysis_data[:what_to_watch]),
-          raw_response: analysis_data[:raw_response],
-          metadata: analysis_data[:metadata].to_json
-        )
-      end
-    end
-  end
-
-  def serialize_text_list(value)
-    Array(value).reject(&:blank?).to_json
   end
 
   def missing_price_warning_for(signals)

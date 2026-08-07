@@ -1,0 +1,70 @@
+<section id="emerging-trends" class="dashboard-section-card dashboard-section-card--quiet">
+  <div class="dashboard-section-header">
+    <div>
+      <h2>Emerging Trends</h2>
+      <p class="dashboard-section-subtitle">Current theme leadership, mover pressure, and where opportunity is clustering.</p>
+    </div>
+    <span class="dashboard-pill dashboard-pill--slate">Live pattern snapshot</span>
+  </div>
+
+  <div class="dashboard-mini-grid">
+    <div class="dashboard-mini-card">
+      <% if dashboard.emerging_trends[:leading_subthemes].any? %>
+        <%= render "mini_bar_list",
+                   title: "Leading Sub-themes",
+                   rows: dashboard.emerging_trends[:leading_subthemes].map do |row|
+                     {
+                       label: dashboard_theme_label(row[:sub_theme], kind: :sub_theme),
+                       value: row[:count],
+                       meta: "#{row[:count]} strong · avg #{number_with_precision(row[:average_ranking_score], precision: 1)}"
+                     }
+                   end %>
+      <% else %>
+        <h3>Leading Sub-themes</h3>
+        <%= render "empty_state", message: "No sub-theme leadership is obvious yet.", icon: "theme" %>
+      <% end %>
+    </div>
+
+    <div class="dashboard-mini-card">
+      <h3>Biggest Movers</h3>
+      <% if dashboard.emerging_trends[:biggest_movers].any? %>
+        <div class="dashboard-data-list">
+          <% dashboard.emerging_trends[:biggest_movers].each do |row| %>
+            <div class="dashboard-data-line">
+              <strong><%= row[:symbol] %></strong>
+              <span>
+                <%= row[:direction] == "up" ? "Up" : "Down" %>
+                <span class="dashboard-emphasis"><%= number_to_percentage(row[:paper_return_pct], precision: 1) %></span>
+                · <%= dashboard_tier_label(row[:tier]) %>
+              </span>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <%= render "empty_state", message: "No current-mover leaderboard is available from these filters.", icon: "timing" %>
+      <% end %>
+    </div>
+
+    <div class="dashboard-mini-card">
+      <% concentration_rows = dashboard.strategy_group_distribution.map do |group, count|
+           { label: strategy_group_label(group), value: count, meta: "#{count} names" }
+         end %>
+      <% if concentration_rows.any? %>
+        <%= render "mini_bar_list", title: "Opportunity Concentration", rows: concentration_rows %>
+        <div class="dashboard-data-list" style="margin-top:0.9rem;">
+          <div class="dashboard-data-line">
+            <strong>Leading theme</strong>
+            <span><%= dashboard.dominant_theme.present? ? dashboard_theme_label(dashboard.dominant_theme) : "No theme assigned" %></span>
+          </div>
+          <div class="dashboard-data-line">
+            <strong>Leading sub-theme</strong>
+            <span><%= dashboard.leading_subtheme.present? ? dashboard_theme_label(dashboard.leading_subtheme, kind: :sub_theme) : "Unclassified" %></span>
+          </div>
+        </div>
+      <% else %>
+        <h3>Opportunity Concentration</h3>
+        <%= render "empty_state", message: "No concentration pattern is visible with this filtered set.", icon: "summary" %>
+      <% end %>
+    </div>
+  </div>
+</section>

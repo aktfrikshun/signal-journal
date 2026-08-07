@@ -1,0 +1,152 @@
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Operations</div>
+      <h1 class="app-page-title">Job Status</h1>
+      <p class="app-page-subtitle">A quick operational view of the recurring scheduler and the downstream jobs it drives.</p>
+    </div>
+    <div class="app-actions">
+      <%= link_to "Dashboard", root_path, class: "app-button app-button--secondary" %>
+      <%= link_to "Sidekiq", sidekiq_web_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
+
+  <section class="app-stat-grid app-stat-grid--dense">
+    <div class="app-stat-card">
+      <h3>Tracked Jobs</h3>
+      <p class="app-stat-card__value"><%= @job_status.rows.size %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Healthy</h3>
+      <p class="app-stat-card__value"><%= @job_status.rows.count { |row| row[:status] == "ok" } %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Running</h3>
+      <p class="app-stat-card__value"><%= @job_status.rows.count { |row| row[:status] == "running" } %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Failed</h3>
+      <p class="app-stat-card__value"><%= @job_status.rows.count { |row| row[:status] == "failed" } %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Next Scheduled Run</h3>
+      <p class="app-stat-card__value" style="font-size: 1rem;"><%= price_last_updated_timestamp_label(@job_status.next_scheduled_run_at) %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Recent Imports</h3>
+      <p class="app-stat-card__value"><%= @job_status.recent_import_count %></p>
+    </div>
+  </section>
+
+  <section class="app-card">
+    <div class="app-section-header">
+      <div>
+        <h2>After-Hours Override</h2>
+        <p class="app-section-subtitle">Use this when you want to force price refresh and analysis for recently imported watchlisted symbols outside the normal market-hours schedule.</p>
+      </div>
+    </div>
+    <div class="app-form-actions">
+      <%= button_to "Force Recent Imports Refresh", enqueue_recent_imports_refresh_path, method: :post, class: "app-button app-button--primary" %>
+      <span class="app-subtle"><%= pluralize(@job_status.recent_import_count, "recent imported symbol") %> currently eligible.</span>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Recurring Job Health</h2>
+        <p class="app-section-subtitle">Last run timestamps and processed counts come from persisted system heartbeats recorded by the scheduler pipeline.</p>
+      </div>
+    </div>
+
+    <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="520px">
+      <div class="app-table-shell">
+        <table class="app-table app-table--source">
+          <thead>
+            <tr>
+              <th data-field="job">Job</th>
+              <th data-field="status">Status</th>
+              <th data-field="last_run">Last Run</th>
+              <th data-field="last_success">Last Success</th>
+              <th data-field="symbols" data-type="number">Symbols Processed</th>
+              <th data-field="analyses" data-type="number">Analyses</th>
+              <th data-field="alerts" data-type="number">Alerts</th>
+              <th data-field="emails" data-type="number">Emails</th>
+              <th data-field="failures" data-type="number">Failures</th>
+              <th data-field="summary">Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @job_status.rows.each do |row| %>
+              <tr>
+                <td>
+                  <div class="dashboard-table__symbol">
+                    <strong><%= row[:label] %></strong>
+                    <span class="dashboard-table__muted"><%= row[:key] %></span>
+                  </div>
+                </td>
+                <td><span class="<%= job_status_badge_class(row[:status]) %>"><%= row[:status].to_s.humanize %></span></td>
+                <td><%= row[:last_run_at].present? ? price_last_updated_timestamp_label(row[:last_run_at]) : "Never" %></td>
+                <td><%= row[:last_success_at].present? ? price_last_updated_timestamp_label(row[:last_success_at]) : "—" %></td>
+                <td><%= job_status_count_label(row[:symbols_processed]) %></td>
+                <td><%= job_status_count_label(row[:analyses_run]) %></td>
+                <td><%= job_status_count_label(row[:alerts_generated]) %></td>
+                <td><%= job_status_count_label(row[:emails_sent]) %></td>
+                <td><%= job_status_count_label(row[:failure_count], empty: "0") %></td>
+                <td><%= row[:summary].presence || "No heartbeat recorded yet." %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Last Market Pulse Watchlist Breakdown</h2>
+        <p class="app-section-subtitle">Shows how many symbols from each active watchlist were included in the most recent monitored market pulse.</p>
+      </div>
+    </div>
+
+    <% if @job_status.watchlist_breakdown.any? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="420px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="watchlist">Watchlist</th>
+                <th data-field="processed" data-type="number">Processed Symbols</th>
+                <th data-field="total" data-type="number">Total Symbols</th>
+                <th data-field="members">Processed Members</th>
+                <th data-field="price_refresh">Last Price Refresh</th>
+                <th data-field="analysis_run">Last Analysis</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @job_status.watchlist_breakdown.each do |row| %>
+                <% watchlist = row[:watchlist] %>
+                <tr>
+                  <td>
+                    <div class="dashboard-table__symbol">
+                      <%= link_to watchlist.name, watchlist_path(watchlist) %>
+                      <span class="dashboard-table__muted"><%= watchlist.description.to_s.truncate(72).presence || "Active watchlist" %></span>
+                    </div>
+                  </td>
+                  <td><%= row[:processed_symbols] %></td>
+                  <td><%= row[:total_symbols] %></td>
+                  <td><%= row[:processed_symbol_list].presence&.join(", ") || "None in last pulse" %></td>
+                  <td><%= row[:last_price_refresh_at].present? ? price_last_updated_timestamp_label(row[:last_price_refresh_at]) : "Not refreshed yet" %></td>
+                  <td><%= row[:last_analysis_run_at].present? ? price_last_updated_timestamp_label(row[:last_analysis_run_at]) : "Not analyzed yet" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">No active watchlists yet.</div>
+    <% end %>
+  </section>
+</div>

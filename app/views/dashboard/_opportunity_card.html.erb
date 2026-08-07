@@ -1,0 +1,32 @@
+<div class="dashboard-opportunity-card <%= "dashboard-opportunity-card--featured" if row[:tier].to_s == "elite" %>">
+  <div class="dashboard-opportunity-card__top">
+    <div>
+      <p class="dashboard-symbol"><%= row[:symbol] %></p>
+      <p class="dashboard-metadata"><%= strategy_type_label(row[:strategy_type]) %></p>
+    </div>
+    <div class="dashboard-score">
+      <p class="dashboard-score__value"><%= number_with_precision(row[:ranking_score] || row[:deterministic_score], precision: 0) %></p>
+      <div class="dashboard-score__label">Ranking score</div>
+    </div>
+  </div>
+
+  <div class="dashboard-badge-row">
+    <span class="<%= dashboard_tier_class(row[:tier]) %>"><%= dashboard_tier_label(row[:tier]) %></span>
+    <span class="<%= dashboard_badge_class('recommendation', row[:display_recommendation]) %>"><%= row[:display_recommendation].to_s.humanize %></span>
+    <span class="<%= dashboard_badge_class('timing', row[:entry_timing]) %>"><%= dashboard_timing_label(row[:entry_timing]) %></span>
+    <span class="<%= dashboard_badge_class('default') %>"><%= row[:confidence].to_s.humanize %> confidence</span>
+    <% if local_assigns[:dashboard]&.recent_alert_symbol?(row[:symbol]) %>
+      <span class="<%= dashboard_badge_class('alert', 'medium') %>">Recent alert</span>
+    <% end %>
+  </div>
+
+  <div class="dashboard-keyline">
+    <span><strong><%= dashboard_theme_label(row[:theme]) %></strong></span>
+    <span><%= dashboard_theme_label(row[:sub_theme], kind: :sub_theme) %></span>
+  </div>
+  <p class="dashboard-copy"><%= row[:summary].presence || row[:good_reasons].first || "High-conviction setup surfaced from today's analysis." %></p>
+
+  <div class="dashboard-card-actions">
+    <%= link_to "View details", signal_recommendation_path(row[:signal_recommendation_id]), class: "dashboard-link" %>
+  </div>
+</div>

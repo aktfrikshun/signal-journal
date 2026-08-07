@@ -11,6 +11,8 @@ module Signals
     end
 
     def summary
+      quote_status_counts = eligible_quote_rows.group_by { |row| row[:quote_status] }.transform_values(&:count)
+
       {
         title: @title,
         analysis_date: @date,
@@ -22,8 +24,12 @@ module Signals
         strategy_counts: @analyses.group_by(&:strategy_type).transform_values(&:count),
         strategy_group_counts: @analyses.group_by(&:strategy_group).transform_values(&:count).compact,
         theme_counts: @analyses.group_by(&:theme).transform_values(&:count),
-        real_quote_count: eligible_quote_rows.count { |row| row[:fallback_used] != true && row[:quote_quality] == "ok" },
-        fallback_quote_count: eligible_quote_rows.count { |row| row[:fallback_used] == true || row[:quote_quality] == "fallback" },
+        real_quote_count: quote_status_counts["real"].to_i,
+        fallback_quote_count: quote_status_counts["fallback"].to_i,
+        stale_quote_count: quote_status_counts["stale"].to_i,
+        missing_quote_count: quote_status_counts["missing"].to_i,
+        suspect_quote_count: quote_status_counts["suspect"].to_i,
+        provisional_compounder_count: degraded_compounder_pool.size,
         latest_price_update_at: @analyses.map { |analysis| analysis.signal_recommendation.latest_price_at }.compact.max
       }
     end
@@ -37,13 +43,16 @@ module Signals
           .sort_by { |analysis| -analysis.ranking_score.to_f }
           .first(MAX_INTERESTING_SKIPS)
 
-        (buy_now + watch + interesting_skip).uniq(&:id)
+        selected = (buy_now + watch + interesting_skip).uniq(&:id)
+        selected = (selected + degraded_compounder_pool.first(MAX_WATCH_CANDIDATES)).uniq(&:id) if selected.empty? || selected.size < 3
+        selected
       end
     end
 
     def excluded_summary
       {
         fallback_or_suspect_count: @analyses.count { |analysis| fallback_or_suspect?(analysis) },
+        stale_or_missing_count: @analyses.count { |analysis| stale_or_missing_quote?(analysis) },
         incomplete_count: @analyses.count(&:data_incomplete?),
         weak_skip_count: @analyses.count { |analysis| analysis.skip_recommendation? && analysis.deterministic_score.to_f < 55 }
       }
@@ -75,6 +84,8 @@ module Signals
       lines << "By theme: #{count_line(summary[:theme_counts])}"
       lines << "Real quotes: #{summary[:real_quote_count]}/#{summary[:total_signals]}"
       lines << "Fallback quotes: #{summary[:fallback_quote_count]}/#{summary[:total_signals]}"
+      lines << "Stale quotes: #{summary[:stale_quote_count]}/#{summary[:total_signals]}"
+      lines << "Missing quotes: #{summary[:missing_quote_count]}/#{summary[:total_signals]}"
       lines << "Latest price update: #{formatted_timestamp(summary[:latest_price_update_at])}"
       lines << ""
       lines << "Top candidates:"
@@ -99,8 +110,15 @@ module Signals
 
     def preferred_pool
       @preferred_pool ||= @analyses.reject do |analysis|
-        fallback_or_suspect?(analysis) || analysis.data_incomplete?
+        analysis.data_incomplete? || suspect_quote?(analysis) || (trade_setup?(analysis) && non_real_quote?(analysis))
       end
+    end
+
+    def degraded_compounder_pool
+      @degraded_compounder_pool ||= @analyses
+        .select { |analysis| analysis.strategy_group == "compounder" && stale_or_missing_quote?(analysis) && !analysis.data_incomplete? }
+        .select { |analysis| analysis.ranking_score.to_f >= 45 || analysis.theme_alignment_score.to_f >= 15 }
+        .sort_by { |analysis| [-analysis.ranking_score.to_f, -analysis.theme_alignment_score.to_f, analysis.signal_recommendation.symbol.to_s] }
     end
 
     def top_opportunities
@@ -142,6 +160,7 @@ module Signals
       @analyses.map do |analysis|
         {
           quote_quality: analysis.metadata_json["quote_quality"],
+          quote_status: analysis.metadata_json["quote_status"].presence || normalized_quote_status(analysis.metadata_json["quote_quality"]),
           fallback_used: analysis.metadata_json["quote_fallback_used"] == true
         }
       end
@@ -150,6 +169,20 @@ module Signals
     def fallback_or_suspect?(analysis)
       metadata = analysis.metadata_json
       metadata["quote_fallback_used"] == true || metadata["quote_quality"].in?(%w[fallback suspect warning])
+    end
+
+    def stale_or_missing_quote?(analysis)
+      analysis.metadata_json["quote_quality"].in?(%w[stale missing warning]) ||
+        analysis.metadata_json["quote_status"].in?(%w[stale missing])
+    end
+
+    def non_real_quote?(analysis)
+      analysis.metadata_json["quote_status"].in?(%w[fallback stale missing suspect]) ||
+        analysis.metadata_json["quote_quality"].in?(%w[fallback stale missing suspect warning])
+    end
+
+    def suspect_quote?(analysis)
+      analysis.metadata_json["quote_status"] == "suspect" || analysis.metadata_json["quote_quality"] == "suspect"
     end
 
     def elite_opportunity?(analysis)
@@ -168,10 +201,16 @@ module Signals
         analysis.ranking_score.to_f < 45
     end
 
+    def trade_setup?(analysis)
+      analysis.strategy_group == "trade_setup"
+    end
+
     def build_row(analysis)
       recommendation = analysis.signal_recommendation
       {
+        signal_recommendation_id: recommendation.id,
         symbol: recommendation.symbol,
+        tier: analysis.tier,
         strategy_group: analysis.strategy_group,
         strategy_type: analysis.strategy_type,
         theme: analysis.theme,
@@ -185,6 +224,11 @@ module Signals
         breakout_score: analysis.breakout_score&.to_f,
         pre_breakout_score: analysis.pre_breakout_score&.to_f,
         compounder_score: analysis.compounder_score&.to_f,
+        trend_quality_score: analysis.trend_quality_score&.to_f,
+        volatility_control_score: analysis.volatility_control_score&.to_f,
+        pullback_quality_score: analysis.pullback_quality_score&.to_f,
+        valuation_extension_score: analysis.valuation_extension_score&.to_f,
+        dividend_quality_score: analysis.dividend_quality_score&.to_f,
         theme_alignment_score: analysis.theme_alignment_score&.to_f,
         starter_candidate: analysis.starter_candidate?,
         starter_candidate_reasons: analysis.starter_candidate_reasons_list,
@@ -197,9 +241,17 @@ module Signals
         reward_risk_ratio: analysis.reward_risk_ratio&.to_f,
         paper_return_pct: analysis.paper_return_pct&.to_f,
         dividend_yield: recommendation.dividend_yield&.to_f,
+        dividend_growth_rate: recommendation.dividend_growth_rate&.to_f,
         dividend_growth_years: recommendation.dividend_growth_years,
+        payout_ratio: recommendation.payout_ratio&.to_f,
+        price_return_1y: analysis.price_return_1y&.to_f,
+        price_return_3y: analysis.price_return_3y&.to_f,
+        total_return_1y: analysis.total_return_1y&.to_f,
+        total_return_3y: analysis.total_return_3y&.to_f,
         open_trade: analysis.has_open_trade?,
         quote_quality: analysis.metadata_json["quote_quality"],
+        quote_status: analysis.metadata_json["quote_status"] || normalized_quote_status(analysis.metadata_json["quote_quality"]),
+        provisional: analysis.metadata_json["provisional"] == true || stale_or_missing_quote?(analysis),
         entry_timing: analysis.entry_timing,
         compounder_explanation: analysis.metadata_json["compounder_explanation"] || {},
         summary: analysis.summary,
@@ -223,6 +275,7 @@ module Signals
         "- Compounder score: #{format_number(analysis.compounder_score, 0)}",
         "- Theme alignment: #{format_number(analysis.theme_alignment_score, 0)}",
         "- Quote quality: #{analysis.metadata_json['quote_quality'] || 'ok'}",
+        "- Quote status: #{analysis.metadata_json['quote_status'] || normalized_quote_status(analysis.metadata_json['quote_quality'])}",
         "- Summary: #{analysis.summary}",
         "- Good reasons: #{join_list(analysis.good_reasons_list)}",
         "- Risks: #{join_list(analysis.bad_reasons_list)}",
@@ -245,12 +298,16 @@ module Signals
       if analysis.strategy_type == "dividend_compounder"
         lines.insert(8, "- Dividend yield: #{format_percent(recommendation.dividend_yield)}")
         lines.insert(9, "- Dividend growth years: #{recommendation.dividend_growth_years || 'n/a'}")
+        lines.insert(10, "- Dividend growth rate: #{format_percent(recommendation.dividend_growth_rate)}")
+        lines.insert(11, "- Payout ratio: #{format_percent(recommendation.payout_ratio)}")
       end
 
       if analysis.strategy_type.in?(%w[trend_compounder dividend_compounder theme_watchlist])
         explanation = analysis.metadata_json["compounder_explanation"] || {}
-        lines.insert(8, "- Entry timing: #{analysis.entry_timing.to_s.humanize.presence || 'n/a'}")
+        lines.insert(8, "- Entry timing: #{analysis.entry_timing.to_s.humanize.presence || 'Timing unknown'}")
         lines.insert(9, "- Compounder lens: #{compounder_lens_line(explanation)}")
+        lines.insert(10, "- 1Y / 3Y total return: #{format_percent(analysis.total_return_1y)} / #{format_percent(analysis.total_return_3y)}")
+        lines.insert(11, "- Provisional: #{analysis.metadata_json['provisional'] == true || stale_or_missing_quote?(analysis) ? 'yes' : 'no'}")
       end
 
       lines.insert(-2, "- Starter candidate reasons: #{join_list(analysis.starter_candidate_reasons_list)}") if analysis.starter_candidate?
@@ -265,6 +322,7 @@ module Signals
 
       lines << "Caution / excluded:"
       lines << "- Quote fallback or suspect rows excluded by default: #{excluded_summary[:fallback_or_suspect_count]}" if excluded_summary[:fallback_or_suspect_count].positive?
+      lines << "- Stale or missing quote rows kept provisional when structural ranking stayed useful: #{excluded_summary[:stale_or_missing_count]}" if excluded_summary[:stale_or_missing_count].positive?
       lines << "- Incomplete-data rows excluded by default: #{excluded_summary[:incomplete_count]}" if excluded_summary[:incomplete_count].positive?
       lines << "- Weak-edge skips omitted to keep the brief concise: #{excluded_summary[:weak_skip_count]}" if excluded_summary[:weak_skip_count].positive?
       lines
@@ -324,6 +382,17 @@ module Signals
       return nil if analyses.empty?
 
       (analyses.sum { |analysis| analysis.ranking_score.to_f } / analyses.size).round(2)
+    end
+
+    def normalized_quote_status(value)
+      case value.to_s
+      when "", "ok"
+        "real"
+      when "warning"
+        "stale"
+      else
+        value.to_s
+      end
     end
   end
 end

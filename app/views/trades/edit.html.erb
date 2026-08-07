@@ -1,2 +1,11 @@
-<h1>Trades#edit</h1>
-<p>Find me in app/views/trades/edit.html.erb</p>
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Execution Journal</div>
+      <h1 class="app-page-title">Edit Trade</h1>
+      <p class="app-page-subtitle">Update execution details, outcomes, and notes while keeping the layout aligned with the rest of the app.</p>
+    </div>
+  </section>
+
+  <%= render "form", trade: @trade %>
+</div>

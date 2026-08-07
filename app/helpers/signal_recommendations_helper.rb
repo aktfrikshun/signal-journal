@@ -3,6 +3,10 @@ module SignalRecommendationsHelper
     signal_attribute_available?(record, :strategy_type)
   end
 
+  def signal_attribute_available?(record, attribute)
+    record.respond_to?(:has_attribute?) && record.has_attribute?(attribute)
+  end
+
   def signal_attribute_value(record, attribute, default = nil)
     return default unless signal_attribute_available?(record, attribute)
 
@@ -39,16 +43,14 @@ module SignalRecommendationsHelper
   end
 
   def theme_label(value)
-    value.to_s.humanize.presence || "General"
+    normalized = value.to_s
+    return "No theme assigned" if normalized.blank?
+    return "Unclassified" if normalized.in?(%w[general unknown n/a])
+
+    normalized.humanize
   end
 
   def source_label(value)
     value.presence || "Unknown"
-  end
-
-  private
-
-  def signal_attribute_available?(record, attribute)
-    record.respond_to?(:has_attribute?) && record.has_attribute?(attribute)
   end
 end

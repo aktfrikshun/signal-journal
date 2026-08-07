@@ -2,7 +2,7 @@
   <ul style="margin:0; padding-left:18px;">
     <% themes.each do |theme| %>
       <li style="margin-bottom:8px;">
-        <strong><%= theme_label(theme[:theme]) %></strong>
+        <strong><%= dashboard_theme_label(theme[:theme]) %></strong>
         <small>
           <%= theme[:signals_count] %> names,
           avg score <%= number_with_precision(theme[:average_ranking_score], precision: 1) %>,

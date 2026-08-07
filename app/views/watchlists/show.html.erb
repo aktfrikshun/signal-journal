@@ -1,0 +1,179 @@
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Watchlist Detail</div>
+      <h1 class="app-page-title"><%= @watchlist.name %></h1>
+      <p class="app-page-subtitle"><%= @watchlist.description.presence || "A focused operating list for refresh, analysis, and decisions." %></p>
+      <div class="app-page-header__meta">
+        <span class="dashboard-pill dashboard-pill--slate"><%= watchlist_strategy_mode_label(@watchlist.strategy_mode) %></span>
+        <span class="<%= @watchlist.active? ? 'dashboard-pill dashboard-pill--success' : 'dashboard-pill dashboard-pill--muted' %>"><%= @watchlist.active? ? "Active" : "Inactive" %></span>
+        <span class="dashboard-pill dashboard-pill--outline"><%= theme_label(@watchlist.theme) %></span>
+      </div>
+    </div>
+
+    <div class="app-actions">
+      <%= link_to "All Watchlists", watchlists_path, class: "app-button app-button--secondary" %>
+      <%= link_to "Edit", edit_watchlist_path(@watchlist), class: "app-button app-button--secondary" %>
+      <%= link_to "Open Analysis", analysis_watchlist_path(@watchlist), class: "app-button app-button--primary" %>
+      <% unless @watchlist.protected_from_deletion? %>
+        <%= button_to "Delete", watchlist_path(@watchlist), method: :delete, data: { turbo_confirm: "Delete this watchlist?" }, class: "app-button app-button--secondary" %>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="app-stat-grid app-stat-grid--dense">
+    <div class="app-stat-card">
+      <h3>Members</h3>
+      <p class="app-stat-card__value"><%= @watchlist.signal_recommendations.size %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Last Price Refresh</h3>
+      <p class="app-stat-card__value" style="font-size: 1.05rem;"><%= @watchlist.last_price_refresh_at.present? ? price_last_updated_timestamp_label(@watchlist.last_price_refresh_at) : "Not refreshed" %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Last Analysis</h3>
+      <p class="app-stat-card__value" style="font-size: 1.05rem;"><%= @watchlist.last_analysis_run_at.present? ? price_last_updated_timestamp_label(@watchlist.last_analysis_run_at) : "Not analyzed" %></p>
+    </div>
+  </section>
+
+  <section class="app-grid app-grid--two">
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Add Existing Signal</h2>
+          <p class="app-section-subtitle">Attach an existing recommendation to this watchlist.</p>
+        </div>
+      </div>
+
+      <%= form_with model: WatchlistMembership.new, url: watchlist_memberships_path, local: true do |f| %>
+        <%= f.hidden_field :watchlist_id, value: @watchlist.id %>
+        <div class="app-form-grid">
+          <div class="app-form-field">
+            <%= f.label :signal_recommendation_id, "Signal recommendation" %>
+            <%= f.collection_select :signal_recommendation_id, SignalRecommendation.order(:symbol), :id, :symbol, include_blank: true %>
+          </div>
+        </div>
+        <div class="app-form-actions">
+          <%= f.submit "Add Signal", class: "app-button app-button--primary" %>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Add Manual Symbol</h2>
+          <p class="app-section-subtitle">Optionally create a lightweight manual record and attach it directly to this watchlist.</p>
+        </div>
+      </div>
+
+      <%= form_with model: WatchlistMembership.new, url: watchlist_memberships_path, local: true do |f| %>
+        <%= f.hidden_field :watchlist_id, value: @watchlist.id %>
+        <div class="app-form-grid">
+          <div class="app-form-field">
+            <%= f.label :symbol %>
+            <%= f.text_field :symbol, placeholder: "CEG" %>
+          </div>
+        </div>
+        <div class="app-form-actions">
+          <%= f.submit "Add Symbol", class: "app-button app-button--secondary" %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Watchlist Members</h2>
+        <p class="app-section-subtitle">Only these symbols participate in the scheduled refresh and analysis workflow.</p>
+      </div>
+    </div>
+
+    <% if @analysis_result.member_rows.any? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="520px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="symbol">Symbol</th>
+                <th data-field="action">Action</th>
+                <th data-field="recommendation">System Recommendation</th>
+                <th data-field="score" data-type="number">Score</th>
+                <th data-field="strategy">Strategy</th>
+                <th data-field="theme">Theme</th>
+                <th data-field="source">Source</th>
+                <th data-field="last_price" data-type="number">Last Price</th>
+                <th data-field="quote_quality">Quote Quality</th>
+                <th data-field="updated">Updated</th>
+                <th data-field="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @analysis_result.member_rows.each do |row| %>
+                <% membership = row[:membership] %>
+                <% signal = row[:signal] %>
+                <% analysis = row[:analysis] %>
+                <tr>
+                  <td>
+                    <div class="dashboard-table__symbol">
+                      <%= link_to signal.symbol, signal_recommendation_path(signal) %>
+                      <% if analysis.present? %>
+                        <span class="dashboard-table__muted"><%= analysis.summary.to_s.truncate(72) %></span>
+                      <% else %>
+                        <span class="dashboard-table__muted">No current analysis for this watchlist yet.</span>
+                      <% end %>
+                    </div>
+                  </td>
+                  <td><span class="<%= watchlist_member_action_badge_class(row) %>"><%= watchlist_member_action_label(row) %></span></td>
+                  <td><%= watchlist_member_recommendation_label(row) %></td>
+                  <td><%= analysis.present? && analysis.ranking_score.present? ? number_with_precision(analysis.ranking_score, precision: 0) : "—" %></td>
+                  <td><%= strategy_type_label(signal.strategy_type) %></td>
+                  <td><%= theme_label(signal.theme) %></td>
+                  <td><%= source_label(signal.source) %></td>
+                  <td><%= signal.last_price.present? ? number_to_currency(signal.last_price) : "—" %></td>
+                  <td><%= row[:quote_quality].to_s.humanize %></td>
+                  <td><%= price_last_updated_label(signal) %></td>
+                  <td>
+                    <div class="app-table-actions">
+                      <%= link_to "View", signal_recommendation_path(signal), class: "dashboard-link" %>
+                      <%= button_to "Remove", watchlist_membership_path(membership), method: :delete, data: { turbo_confirm: "Remove #{signal.symbol} from this watchlist?" }, class: "dashboard-link", form_class: "app-inline-form" %>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">This watchlist has no members yet.</div>
+    <% end %>
+  </section>
+
+  <% if @analysis_result.rows.any? %>
+    <section class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Latest Watchlist Recommendation Mix</h2>
+          <p class="app-section-subtitle">A quick read on how the current members map into buy, hold, and sell posture.</p>
+        </div>
+        <%= link_to "Open full analysis", analysis_watchlist_path(@watchlist), class: "dashboard-link" %>
+      </div>
+      <div class="app-stat-grid app-stat-grid--dense">
+        <div class="app-stat-card">
+          <h3>Buy</h3>
+          <p class="app-stat-card__value"><%= @analysis_result.summary_counts.fetch("buy", 0) %></p>
+        </div>
+        <div class="app-stat-card">
+          <h3>Hold</h3>
+          <p class="app-stat-card__value"><%= @analysis_result.summary_counts.fetch("hold", 0) %></p>
+        </div>
+        <div class="app-stat-card">
+          <h3>Sell</h3>
+          <p class="app-stat-card__value"><%= @analysis_result.summary_counts.fetch("sell", 0) %></p>
+        </div>
+      </div>
+    </section>
+  <% end %>
+</div>

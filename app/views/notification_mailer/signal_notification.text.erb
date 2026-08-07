@@ -1,0 +1,11 @@
+<%= @notification.title %>
+
+<%= @notification.message %>
+
+Severity: <%= @notification.severity.humanize %>
+<% if @notification.symbol.present? %>Symbol: <%= @notification.symbol %>
+<% end %>Triggered: <%= @notification.triggered_at.in_time_zone.strftime("%b %-d, %Y %-I:%M %p %Z") %>
+
+Dashboard: <%= @dashboard_url %>
+<% if @signal_url.present? %>Signal detail: <%= @signal_url %>
+<% end %>

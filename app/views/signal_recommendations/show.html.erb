@@ -1,34 +1,4 @@
-<h1><%= @signal_recommendation.symbol %> - <%= @signal_recommendation.recommendation_date %></h1>
-
-<% if @signal_recommendation.paper_return_pct %>
-  <div style="background: #e8f5e8; color: #2e7d32; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
-    Paper Return: <%= number_to_percentage(@signal_recommendation.paper_return_pct, precision: 2) %>
-  </div>
-<% end %>
-
-<% if @signal_recommendation.needs_decision? %>
-  <div style="background: #fff3e0; color: #f57c00; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
-    ⚠️ Needs Decision
-  </div>
-<% end %>
-
-<% if @trade %>
-  <div style="background: #e3f2fd; color: #1976d2; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
-    Has <%= @trade.state.humanize %> Trade
-  </div>
-<% end %>
-
-<div style="background: #f5f9ff; color: #245; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
-  Pricing last updated: <%= price_last_updated_label(@signal_recommendation) %>
-</div>
-
 <% latest_analysis = @signal_recommendation.latest_analysis_for %>
-<% if latest_analysis.present? %>
-  <div style="background: #eef7ee; color: #1b5e20; padding: 10px; margin-bottom: 20px; border-radius: 5px; display: inline-block;">
-    Latest analysis: <%= latest_analysis.display_recommendation.humanize %> | score <%= number_with_precision(latest_analysis.ranking_score, precision: 0) %>
-  </div>
-<% end %>
-
 <%
   missed_review = nil
   if @signal_recommendation.respond_to?(:not_acted_on?) && @signal_recommendation.not_acted_on?
@@ -38,118 +8,300 @@
   end
 %>
 
-<div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px;">
-  <% @signal_recommendation.attributes.except("id", "created_at", "updated_at").each do |field, value| %>
-    <div style="border:1px solid #eee; padding:8px; background:#fafafa;">
-      <strong><%= field.humanize %>:</strong>
-      <div><%= value %></div>
-    </div>
-  <% end %>
-</div>
-
-<% if latest_analysis.present? %>
-  <h2>Current Analysis View</h2>
-  <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-bottom:20px;">
-    <% if signal_recommendation_supports_extended_fields?(@signal_recommendation) %>
-      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-        <strong>Strategy type</strong>
-        <div><%= strategy_type_label(latest_analysis.strategy_type || signal_attribute_value(@signal_recommendation, :strategy_type)) %></div>
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Signal Detail</div>
+      <h1 class="app-page-title"><%= @signal_recommendation.symbol %> · <%= @signal_recommendation.recommendation_date %></h1>
+      <p class="app-page-subtitle">A normalized view of the original signal, current analysis posture, pricing freshness, and trade linkage.</p>
+      <div class="app-page-header__meta">
+        <span class="dashboard-pill dashboard-pill--slate"><%= strategy_type_label(signal_attribute_value(@signal_recommendation, :strategy_type)) %></span>
+        <span class="dashboard-pill dashboard-pill--outline"><%= theme_label(signal_attribute_value(@signal_recommendation, :theme)) %></span>
+        <span class="dashboard-pill dashboard-pill--slate"><%= source_label(@signal_recommendation.source) %></span>
       </div>
-      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-        <strong>Theme</strong>
-        <div><%= theme_label(latest_analysis.theme || signal_attribute_value(@signal_recommendation, :theme)) %> / <%= theme_label(signal_attribute_value(@signal_recommendation, :sub_theme)) %></div>
-      </div>
-      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-        <strong>Theme alignment</strong>
-        <div><%= latest_analysis.theme_alignment_score || signal_attribute_value(@signal_recommendation, :theme_alignment_score) || "—" %></div>
-      </div>
-      <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-        <strong>Compounder score</strong>
-        <div><%= latest_analysis.compounder_score || signal_attribute_value(@signal_recommendation, :compounder_score) || "—" %></div>
-      </div>
-    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-      <strong>Breakout score</strong>
-      <div><%= latest_analysis.breakout_score || signal_attribute_value(@signal_recommendation, :breakout_trade_score) || "—" %></div>
     </div>
-    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-      <strong>Pre-breakout score</strong>
-      <div><%= latest_analysis.pre_breakout_score || "—" %></div>
-    </div>
-    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-      <strong>Starter candidate</strong>
-      <div><%= latest_analysis.starter_candidate? ? "Yes" : "No" %></div>
-    </div>
-    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-      <strong>Entry timing</strong>
-      <div><%= latest_analysis.entry_timing.present? ? latest_analysis.entry_timing.humanize : "—" %></div>
-    </div>
-    <div style="border:1px solid #eee; padding:10px; background:#fafafa;">
-      <strong>Dividend metrics</strong>
-      <div>Yield: <%= signal_attribute_value(@signal_recommendation, :dividend_yield).present? ? number_to_percentage(signal_attribute_value(@signal_recommendation, :dividend_yield), precision: 2) : "—" %></div>
-      <div>Growth years: <%= signal_attribute_value(@signal_recommendation, :dividend_growth_years) || "—" %></div>
-    </div>
-    <% end %>
-  </div>
 
-  <div style="padding:12px; margin-bottom:20px; background:#fafafa; border-left:3px solid #1976d2;">
-    <strong>Interpretation</strong>
-    <p style="margin:8px 0 0 0;"><%= latest_analysis.summary %></p>
-  </div>
-  <% if latest_analysis.starter_candidate? && latest_analysis.starter_candidate_reasons_list.any? %>
-    <div style="padding:12px; margin-bottom:20px; background:#fff8e1; border-left:3px solid #f57c00;">
-      <strong>Starter candidate reasons</strong>
-      <p style="margin:8px 0 0 0;"><%= latest_analysis.starter_candidate_reasons_list.join("; ") %></p>
+    <div class="app-actions">
+      <%= link_to "Back to Signals", signal_recommendations_path, class: "app-button app-button--secondary" %>
+      <%= link_to "Edit Signal", edit_signal_recommendation_path(@signal_recommendation), class: "app-button app-button--primary" %>
     </div>
-  <% end %>
-<% end %>
+  </section>
 
-<% if missed_review.present? %>
-  <h2>Missed Opportunity Review</h2>
-  <div style="padding:12px; margin-bottom:20px; background:#fff8e1; border-left:3px solid #f57c00;">
-    <p style="margin:0 0 8px 0;"><strong>Classification:</strong> <%= missed_review[:classification].to_s.humanize %> (<%= missed_review[:confidence].to_s.humanize %> confidence)</p>
-    <p style="margin:0 0 8px 0;"><strong>Max gain seen:</strong> <%= missed_review[:metrics][:max_gain_seen_pct].present? ? number_to_percentage(missed_review[:metrics][:max_gain_seen_pct], precision: 2) : "n/a" %></p>
-    <p style="margin:0;"><strong>Reasons:</strong> <%= missed_review[:classification_reasons].join("; ") %></p>
-  </div>
-<% end %>
-
-<h2>Actions</h2>
-<%= link_to "Edit", edit_signal_recommendation_path(@signal_recommendation) %> |
-<%= button_to "Fetch Latest Pricing", fetch_latest_price_signal_recommendation_path(@signal_recommendation), method: :post, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
-<%= button_to "Delete", signal_recommendation_path(@signal_recommendation), method: :delete, form: { style: "display:inline;" }, data: { turbo_confirm: "Delete?" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
-<%= button_to "Mark Buy", mark_buy_signal_recommendation_path(@signal_recommendation), method: :patch, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
-<%= button_to "Mark Watch", mark_watch_signal_recommendation_path(@signal_recommendation), method: :patch, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
-<%= button_to "Mark Skip", mark_skip_signal_recommendation_path(@signal_recommendation), method: :patch, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %>
-
-<h2>Linked Trade</h2>
-<% if @trade %>
-  <p><%= link_to @trade.broker || "Trade ##{@trade.id}", trade_path(@trade) %></p>
-<% else %>
-  <p>No trade linked.</p>
-<% end %>
-
-<h2>Recent Price Snapshots</h2>
-<% if @price_snapshots.present? %>
-  <table style="width:100%; border-collapse: collapse;">
-    <thead><tr><th>At</th><th>Price</th><th>High</th><th>Low</th><th>Volume</th><th>Provider</th><th>Quality</th></tr></thead>
-    <tbody>
-      <% @price_snapshots.each do |snap| %>
-        <tr>
-          <td><%= snap.snapshot_at %></td>
-          <td><%= snap.price %></td>
-          <td><%= snap.day_high %></td>
-          <td><%= snap.day_low %></td>
-          <td><%= snap.volume %></td>
-          <td><%= snap.provider.presence || "—" %></td>
-          <td><%= snap.quote_quality.presence || "—" %></td>
-        </tr>
+  <section class="app-card">
+    <div class="app-status-row">
+      <% if @signal_recommendation.paper_return_pct %>
+        <span class="<%= @signal_recommendation.paper_return_pct.positive? ? 'dashboard-pill dashboard-pill--success' : 'dashboard-pill dashboard-pill--danger' %>">
+          Paper Return <%= number_to_percentage(@signal_recommendation.paper_return_pct, precision: 2) %>
+        </span>
       <% end %>
-    </tbody>
-  </table>
-<% else %>
-  <p>No snapshots available yet.</p>
-<% end %>
+      <% if @signal_recommendation.needs_decision? %>
+        <span class="dashboard-pill dashboard-pill--warning">Needs Decision</span>
+      <% end %>
+      <% if @trade %>
+        <span class="dashboard-pill dashboard-pill--info">Trade: <%= @trade.state.humanize %></span>
+      <% end %>
+      <span class="dashboard-pill dashboard-pill--slate">Pricing <%= price_last_updated_label(@signal_recommendation) %></span>
+      <% if latest_analysis.present? %>
+        <span class="<%= dashboard_badge_class('recommendation', latest_analysis.display_recommendation) %>">
+          <%= latest_analysis.display_recommendation.to_s.humanize %>
+        </span>
+      <% end %>
+    </div>
+  </section>
 
-<h2>Raw Signal Snapshot</h2>
-<pre style="background:#f4f4f4; padding:12px; border:1px solid #ddd;"><%= @signal_recommendation.signal_snapshot %></pre>
+  <section class="app-score-grid">
+    <div class="app-score-card">
+      <p class="app-score-card__label">Last Price</p>
+      <p class="app-score-card__value"><%= @signal_recommendation.last_price.present? ? number_to_currency(@signal_recommendation.last_price) : "—" %></p>
+      <div class="app-score-card__meta">Latest stored quote for this signal.</div>
+    </div>
+    <div class="app-score-card">
+      <p class="app-score-card__label">Current Analysis</p>
+      <p class="app-score-card__value"><%= latest_analysis.present? ? number_with_precision(latest_analysis.ranking_score, precision: 0) : "—" %></p>
+      <div class="app-score-card__meta"><%= latest_analysis.present? ? latest_analysis.summary : "No saved analysis yet." %></div>
+    </div>
+    <div class="app-score-card">
+      <p class="app-score-card__label">Entry Timing</p>
+      <p class="app-score-card__value"><%= latest_analysis.present? ? dashboard_timing_label(latest_analysis) : "Unknown" %></p>
+      <div class="app-score-card__meta">Starter and late-entry logic are surfaced here when analysis exists.</div>
+    </div>
+    <div class="app-score-card">
+      <p class="app-score-card__label">Theme Fit</p>
+      <p class="app-score-card__value"><%= latest_analysis&.theme_alignment_score || signal_attribute_value(@signal_recommendation, :theme_alignment_score) || "—" %></p>
+      <div class="app-score-card__meta"><%= theme_label(signal_attribute_value(@signal_recommendation, :theme)) %> · <%= theme_label(signal_attribute_value(@signal_recommendation, :sub_theme)) %></div>
+    </div>
+  </section>
 
-<%= link_to "Back to list", signal_recommendations_path %>
+  <% if latest_analysis.present? %>
+    <section class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Current Analysis View</h2>
+          <p class="app-section-subtitle">Recommendation framing, timing, and score breakdown from the latest saved analysis snapshot.</p>
+        </div>
+      </div>
+
+      <div class="app-definition-grid">
+        <div class="app-definition-card">
+          <strong>Strategy type</strong>
+          <div><%= strategy_type_label(latest_analysis.strategy_type || signal_attribute_value(@signal_recommendation, :strategy_type)) %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Theme</strong>
+          <div><%= theme_label(latest_analysis.theme || signal_attribute_value(@signal_recommendation, :theme)) %> / <%= theme_label(signal_attribute_value(@signal_recommendation, :sub_theme)) %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Breakout score</strong>
+          <div><%= latest_analysis.breakout_score || signal_attribute_value(@signal_recommendation, :breakout_trade_score) || "—" %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Compounder score</strong>
+          <div><%= latest_analysis.compounder_score || signal_attribute_value(@signal_recommendation, :compounder_score) || "—" %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Pre-breakout score</strong>
+          <div><%= latest_analysis.pre_breakout_score || "—" %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Starter candidate</strong>
+          <div><%= latest_analysis.starter_candidate? ? "Yes" : "No" %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Entry timing</strong>
+          <div><%= dashboard_timing_label(latest_analysis) %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Dividend metrics</strong>
+          <div>Yield: <%= signal_attribute_value(@signal_recommendation, :dividend_yield).present? ? number_to_percentage(signal_attribute_value(@signal_recommendation, :dividend_yield), precision: 2) : "—" %></div>
+          <div class="app-subtle">Growth years: <%= signal_attribute_value(@signal_recommendation, :dividend_growth_years) || "—" %></div>
+        </div>
+      </div>
+
+      <div class="app-callout" style="margin-top: 1rem;">
+        <strong>Interpretation</strong>
+        <p><%= latest_analysis.summary %></p>
+      </div>
+
+      <% if latest_analysis.starter_candidate? && latest_analysis.starter_candidate_reasons_list.any? %>
+        <div class="app-callout app-callout--warning" style="margin-top: 1rem;">
+          <strong>Starter candidate reasons</strong>
+          <p><%= latest_analysis.starter_candidate_reasons_list.join("; ") %></p>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if missed_review.present? %>
+    <section class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Missed Opportunity Review</h2>
+          <p class="app-section-subtitle">System-learning context for strong missed winners, early moves, or names that mostly look like noise in hindsight.</p>
+        </div>
+      </div>
+
+      <div class="app-definition-grid">
+        <div class="app-definition-card">
+          <strong>Classification</strong>
+          <div><%= missed_review[:classification].to_s.humanize %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Confidence</strong>
+          <div><%= missed_review[:confidence].to_s.humanize %></div>
+        </div>
+        <div class="app-definition-card">
+          <strong>Max gain seen</strong>
+          <div><%= missed_review[:metrics][:max_gain_seen_pct].present? ? number_to_percentage(missed_review[:metrics][:max_gain_seen_pct], precision: 2) : "n/a" %></div>
+        </div>
+      </div>
+
+      <div class="app-callout app-callout--warning" style="margin-top: 1rem;">
+        <strong>Reasons</strong>
+        <p><%= missed_review[:classification_reasons].join("; ") %></p>
+      </div>
+    </section>
+  <% end %>
+
+  <section class="app-grid app-grid--two">
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Signal Record</h2>
+          <p class="app-section-subtitle">Structured fields persisted on the recommendation record.</p>
+        </div>
+      </div>
+
+      <div class="app-definition-grid">
+        <% @signal_recommendation.attributes.except("id", "created_at", "updated_at").each do |field, value| %>
+          <div class="app-definition-card">
+            <strong><%= field.humanize %></strong>
+            <div><%= value.presence || "—" %></div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="app-card">
+      <div class="app-section-header">
+        <div>
+          <h2>Actions, Links & Watchlists</h2>
+          <p class="app-section-subtitle">Operational shortcuts for this signal, any attached trade, and watchlist membership management.</p>
+        </div>
+      </div>
+
+      <div class="app-form-actions">
+        <%= link_to "Edit", edit_signal_recommendation_path(@signal_recommendation), class: "app-button app-button--secondary" %>
+        <%= button_to "Fetch Latest Pricing", fetch_latest_price_signal_recommendation_path(@signal_recommendation), method: :post, class: "app-button app-button--primary" %>
+        <%= button_to "Mark Buy", mark_buy_signal_recommendation_path(@signal_recommendation), method: :patch, class: "app-button app-button--secondary" %>
+        <%= button_to "Mark Watch", mark_watch_signal_recommendation_path(@signal_recommendation), method: :patch, class: "app-button app-button--secondary" %>
+        <%= button_to "Mark Skip", mark_skip_signal_recommendation_path(@signal_recommendation), method: :patch, class: "app-button app-button--secondary" %>
+      </div>
+
+      <div class="app-callout" style="margin-top: 1rem;">
+        <strong>Linked Trade</strong>
+        <p>
+          <% if @trade %>
+            <%= link_to(@trade.broker.presence || "Trade ##{@trade.id}", trade_path(@trade)) %>
+          <% else %>
+            No trade linked.
+          <% end %>
+        </p>
+      </div>
+
+      <div class="app-card" style="margin-top: 1rem; padding: 0;">
+        <div class="app-section-header" style="padding: 1rem 1rem 0;">
+          <div>
+            <h3>Watchlist Memberships</h3>
+            <p class="app-section-subtitle">Only watchlisted symbols participate in the active refresh and analysis workflow.</p>
+          </div>
+        </div>
+
+        <div style="padding: 0 1rem 1rem;">
+          <% if @signal_recommendation.watchlists.any? %>
+            <div class="app-chip-row" style="margin-bottom: 1rem;">
+              <% @signal_recommendation.watchlist_memberships.includes(:watchlist).each do |membership| %>
+                <span class="dashboard-pill dashboard-pill--slate">
+                  <%= link_to membership.watchlist.name, watchlist_path(membership.watchlist) %>
+                  <%= button_to "×", watchlist_membership_path(membership), method: :delete, class: "dashboard-link", form_class: "app-inline-form" %>
+                </span>
+              <% end %>
+            </div>
+          <% else %>
+            <div class="app-empty-state" style="margin-bottom: 1rem;">This signal is not currently in any active watchlist.</div>
+          <% end %>
+
+          <% if Watchlist.any? %>
+            <%= form_with model: WatchlistMembership.new, url: watchlist_memberships_path, local: true do |f| %>
+              <%= f.hidden_field :signal_recommendation_id, value: @signal_recommendation.id %>
+              <div class="app-form-grid">
+                <div class="app-form-field">
+                  <%= f.label :watchlist_id, "Add to watchlist" %>
+                  <%= f.collection_select :watchlist_id, Watchlist.ordered, :id, :name, include_blank: false %>
+                </div>
+              </div>
+              <div class="app-form-actions">
+                <%= f.submit "Add to Watchlist", class: "app-button app-button--secondary" %>
+              </div>
+            <% end %>
+          <% else %>
+            <p class="app-subtle">Create a watchlist first to make this symbol part of the active workflow.</p>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Recent Price Snapshots</h2>
+        <p class="app-section-subtitle">Recent stored quotes and quote-quality context for this symbol.</p>
+      </div>
+    </div>
+
+    <% if @price_snapshots.present? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="360px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="at">At</th>
+                <th data-field="price" data-type="number">Price</th>
+                <th data-field="high" data-type="number">High</th>
+                <th data-field="low" data-type="number">Low</th>
+                <th data-field="volume" data-type="number">Volume</th>
+                <th data-field="provider">Provider</th>
+                <th data-field="quality">Quality</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @price_snapshots.each do |snap| %>
+                <tr>
+                  <td><%= snap.snapshot_at %></td>
+                  <td><%= snap.price %></td>
+                  <td><%= snap.day_high %></td>
+                  <td><%= snap.day_low %></td>
+                  <td><%= snap.volume %></td>
+                  <td><%= snap.provider.presence || "—" %></td>
+                  <td><%= snap.quote_quality.presence || "—" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">No snapshots available yet.</div>
+    <% end %>
+  </section>
+
+  <section class="app-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Raw Signal Snapshot</h2>
+        <p class="app-section-subtitle">Original pasted text preserved for traceability.</p>
+      </div>
+    </div>
+    <pre class="app-mono-block"><%= @signal_recommendation.signal_snapshot %></pre>
+  </section>
+</div>

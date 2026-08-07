@@ -1,0 +1,27 @@
+<section class="dashboard-header">
+  <div>
+    <div class="dashboard-header__eyebrow">
+      <%= dashboard_icon("signal") %>
+      Daily command center
+    </div>
+    <h1 class="dashboard-title"><%= dashboard.header_title %></h1>
+    <p class="dashboard-subtitle"><%= dashboard.header_subtitle %></p>
+    <% if dashboard.intraday_enabled? %>
+      <p class="dashboard-section-note dashboard-section-note--tight">
+        <span class="dashboard-pill" style="background:<%= intraday_monitor_color(dashboard.intraday_monitoring) %>; color:white;">
+          <%= intraday_monitor_state(dashboard.intraday_monitoring) %>
+        </span>
+      </p>
+    <% end %>
+  </div>
+  <div class="dashboard-actions">
+    <%= link_to dashboard.generate_brief_path, class: "dashboard-button dashboard-button--ghost" do %>
+      <%= dashboard_icon("opportunity") %>
+      Generate Chloe Brief
+    <% end %>
+    <%= button_to enqueue_compounder_refresh_path, method: :post, class: "dashboard-button dashboard-button--ghost" do %>
+      <%= dashboard_icon("compounder") %>
+      Refresh Compounders
+    <% end %>
+  </div>
+</section>

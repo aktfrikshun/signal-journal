@@ -1,0 +1,22 @@
+<article class="dashboard-opportunity-card">
+  <div class="dashboard-opportunity-card__top">
+    <div>
+      <p class="dashboard-symbol"><%= dashboard_alert_subject(alert) %></p>
+      <p class="dashboard-metadata"><%= alert.triggered_at.in_time_zone.strftime("%b %-d, %-I:%M %p") %></p>
+    </div>
+    <span class="<%= dashboard_badge_class("alert", alert.severity) %>"><%= alert.severity.humanize %></span>
+  </div>
+
+  <div class="dashboard-badge-row">
+    <span class="<%= dashboard_badge_class("default") %>"><%= alert.category.humanize %></span>
+    <span class="<%= dashboard_badge_class("theme") %>"><%= dashboard_alert_label(alert) %></span>
+  </div>
+
+  <p class="dashboard-copy"><%= alert.message %></p>
+
+  <div class="dashboard-card-actions">
+    <% if alert.signal_analysis&.signal_recommendation.present? %>
+      <%= link_to "View details", signal_recommendation_path(alert.signal_analysis.signal_recommendation), class: "dashboard-link" %>
+    <% end %>
+  </div>
+</article>

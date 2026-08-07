@@ -1,21 +1,45 @@
-<div style="border:1px solid #ddd; border-radius:8px; padding:16px; margin-bottom:24px; background:#fffdf7;">
-  <div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap;">
+<section class="dashboard-summary-strip">
+  <div class="dashboard-section-header">
     <div>
-      <h3 style="margin-top:0;">Chloe Summary</h3>
-      <p style="margin:0; color:#555;">Rails remains the source of truth. Chloe consumes this summary after analysis is saved.</p>
+      <h2>Chloe Summary Strip</h2>
+      <p class="dashboard-section-subtitle">Executive posture from the current filtered run.</p>
     </div>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <%= link_to "Today's Brief", today_chloe_brief_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
-      <%= link_to "Compounders Brief", compounders_chloe_brief_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
-    </div>
+    <span class="dashboard-pill <%= dashboard.watchful_mode? ? "dashboard-pill--warning" : "dashboard-pill--success" %>">
+      <%= dashboard.watchful_mode? ? "Watchful mode" : "Actionable session" %>
+    </span>
   </div>
 
-  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:14px;">
-    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Signals analyzed: <strong><%= dashboard.chloe_summary[:total_signals] %></strong></div>
-    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Buy now: <strong><%= dashboard.chloe_summary[:buy_now_count] %></strong></div>
-    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Starter candidates: <strong><%= dashboard.chloe_summary[:starter_candidate_count] %></strong></div>
-    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Watch: <strong><%= dashboard.chloe_summary[:watch_count] %></strong></div>
-    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Skip: <strong><%= dashboard.chloe_summary[:skip_count] %></strong></div>
-    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Strategy groups: <strong><%= dashboard.chloe_summary[:strategy_group_counts].map { |group, count| "#{group.to_s.humanize}: #{count}" }.join(", ").presence || "n/a" %></strong></div>
+  <div class="dashboard-summary-grid">
+    <%= render "stat_card",
+               title: "Market Posture",
+               value: dashboard_count_label(dashboard.run_narrative.elite_count, "elite opportunity"),
+               subtitle: "#{dashboard.run_narrative.strong_count} strong candidates surfaced in this view.",
+               meta: [dashboard_count_label(dashboard.full_signal_rows.count(&:high_confidence?), "high-confidence name")],
+               icon: "summary",
+               tone: dashboard.watchful_mode? ? "warning" : "success" %>
+
+    <%= render "stat_card",
+               title: "Tactical Posture",
+               value: dashboard_count_label(dashboard.tactical_trade_setups[:confirmed_breakouts].size, "confirmed breakout"),
+               subtitle: "#{dashboard.tactical_trade_setups[:starter_candidates].size} starter candidates and #{dashboard.avoid_traps.size} traps.",
+               meta: [dashboard_count_label(dashboard.tactical_trade_setups[:starter_candidates].size, "early candidate")],
+               icon: "signal",
+               tone: dashboard.tactical_trade_setups[:confirmed_breakouts].any? ? "success" : "warning" %>
+
+    <%= render "stat_card",
+               title: "Compounder Posture",
+               value: dashboard_count_label(dashboard.compounder_leaders[:trend].size, "trend leader"),
+               subtitle: "#{dashboard.compounder_leaders[:dividend].size} dividend leaders, #{dashboard.pullback_ready_compounders_count} pullback-ready entries, strongest sub-theme: #{dashboard.strongest_compounder_subtheme.present? ? dashboard_theme_label(dashboard.strongest_compounder_subtheme, kind: :sub_theme) : "forming"}. #{dashboard.full_signal_rows.count { |row| row.strategy_group == "compounder" && row.metadata_json['provisional'] == true }.positive? ? "#{dashboard.full_signal_rows.count { |row| row.strategy_group == 'compounder' && row.metadata_json['provisional'] == true }} provisional compounders still need fresh prices." : ""}",
+               meta: [dashboard_count_label(dashboard.compounder_leaders.values.flatten.uniq(&:id).size, "compounder leader")],
+               icon: "compounder",
+               tone: dashboard.compounder_leaders.values.flatten.any? ? "success" : "warning" %>
+
+    <%= render "stat_card",
+               title: "Theme Posture",
+               value: dashboard.dominant_theme.present? ? "#{dashboard_theme_label(dashboard.dominant_theme)} leads" : "No dominant theme",
+               subtitle: dashboard.leading_subtheme.present? ? "#{dashboard_theme_label(dashboard.leading_subtheme, kind: :sub_theme)} is strengthening." : "Theme breadth is still forming.",
+               meta: [dashboard.strategy_group_distribution.map { |group, count| "#{strategy_group_label(group)} #{count}" }.join(" · ").presence || "Breadth still thin"],
+               icon: "theme",
+               tone: dashboard.dominant_theme.present? ? "info" : "warning" %>
   </div>
-</div>
+</section>

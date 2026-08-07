@@ -467,6 +467,10 @@ class Signals::RecommendationAnalyzerTest < ActiveSupport::TestCase
       sub_theme: "transmission",
       asset_intensity_score: 2,
       last_price: 154,
+      price_return_1y: 22.5,
+      price_return_3y: 64.0,
+      total_return_1y: 22.5,
+      total_return_3y: 64.0,
       chartinglens_entry_price: nil,
       target_price: nil,
       stop_loss_price: nil,
@@ -484,6 +488,10 @@ class Signals::RecommendationAnalyzerTest < ActiveSupport::TestCase
     assert_equal "trend_compounder", result[:strategy_type]
     assert_includes %w[watch skip], result[:recommendation]
     assert_operator result[:compounder_score], :>=, 35
+    assert_equal 22.5, result[:price_return_1y]
+    assert_equal 64.0, result[:total_return_3y]
+    assert_operator result[:trend_quality_score], :>=, 20
+    assert_operator result[:volatility_control_score], :>=, 10
     assert_equal Signals::ThemePolicy.score(signal), result[:theme_alignment_score]
     assert_equal "supportive", result.dig(:metadata, :compounder_explanation, :theme_alignment, :status)
   end
@@ -626,6 +634,12 @@ class Signals::RecommendationAnalyzerTest < ActiveSupport::TestCase
       asset_intensity_score: 3,
       dividend_yield: 2.8,
       dividend_growth_years: 29,
+      dividend_growth_rate: 8.2,
+      payout_ratio: 59.0,
+      price_return_1y: 14.0,
+      price_return_3y: 41.0,
+      total_return_1y: 16.8,
+      total_return_3y: 49.4,
       chartinglens_entry_price: nil,
       target_price: nil,
       stop_loss_price: nil,
@@ -644,6 +658,10 @@ class Signals::RecommendationAnalyzerTest < ActiveSupport::TestCase
     assert_includes %w[buy_now watch], result[:recommendation]
     assert_operator result[:deterministic_score], :>=, 70
     assert_operator result[:compounder_score], :>=, 35
+    assert_operator result[:dividend_quality_score], :>=, 20
+    assert_equal 2.8, result[:dividend_yield]
+    assert_equal 16.8, result[:total_return_1y]
+    assert_equal 59.0, result[:payout_ratio]
   end
 
   test "low confidence ranking is penalized relative to a comparable high confidence setup" do
@@ -703,5 +721,34 @@ class Signals::RecommendationAnalyzerTest < ActiveSupport::TestCase
     assert_equal "watch", result[:recommendation]
     assert_not result[:starter_candidate]
     assert_operator result[:pre_breakout_score], :<, 45
+  end
+
+  test "suspect quotes do not force a strong breakout watch into skip via bogus timing math" do
+    signal = create_signal(
+      symbol: "REP0",
+      entry_score: 82,
+      win_rate: 61,
+      analyst_upside: 22,
+      chartinglens_entry_price: 5,
+      target_price: 6,
+      stop_loss_price: 4,
+      last_price: 100.12
+    )
+
+    result = Signals::RecommendationAnalyzer.analyze(
+      recommendations: [signal],
+      quote_quality_summary: {
+        status: "suspect",
+        warnings: ["repeated identical prices"],
+        per_symbol: {
+          "REP0" => { status: "suspect", provider: "stub", warnings: ["repeated identical prices"] }
+        }
+      },
+      time_series_fetcher: FakeTimeSeriesFetcher.new
+    ).first
+
+    assert_equal "watch", result[:recommendation]
+    assert_equal "suspect", result.dig(:metadata, :quote_quality)
+    assert_equal "low", result[:confidence]
   end
 end

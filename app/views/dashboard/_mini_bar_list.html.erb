@@ -1,0 +1,27 @@
+<% rows = Array(local_assigns[:rows]) %>
+<% compact = local_assigns[:compact] == true %>
+<% title = local_assigns[:title] %>
+<% max_value = rows.map { |row| row[:value].to_f }.max.to_f %>
+<div class="dashboard-mini-list">
+  <% if title.present? %>
+    <h3><%= title %></h3>
+  <% end %>
+  <% rows.each do |row| %>
+    <% tone_class = case row[:tone].to_s
+                    when "danger" then "dashboard-bar-fill--danger"
+                    when "warning" then "dashboard-bar-fill--warning"
+                    else nil
+                    end %>
+    <div class="dashboard-bar-row">
+      <div class="dashboard-bar-row__top">
+        <span class="dashboard-bar-row__label"><%= row[:label] %></span>
+        <span class="dashboard-bar-row__meta">
+          <%= row[:meta].presence || row[:value] %>
+        </span>
+      </div>
+      <div class="dashboard-bar-track">
+        <div class="dashboard-bar-fill <%= tone_class %>" style="width:<%= dashboard_bar_width(row[:value], max_value) %>%;"></div>
+      </div>
+    </div>
+  <% end %>
+</div>

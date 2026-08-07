@@ -57,9 +57,11 @@ class Signals::ChloeBriefBuilderTest < ActiveSupport::TestCase
       what_to_watch: ["Watch resistance"].to_json,
       metadata: {
         quote_quality: quote_quality,
+        quote_status: quote_quality == "ok" ? "real" : quote_quality,
         quote_fallback_used: fallback_used,
         missing_fields: data_incomplete ? ["target"] : [],
-        compounder_explanation: compounder_explanation
+        compounder_explanation: compounder_explanation,
+        provisional: quote_quality.in?(%w[stale missing])
       }.to_json
     )
   end
@@ -99,6 +101,33 @@ class Signals::ChloeBriefBuilderTest < ActiveSupport::TestCase
     assert_equal 1, builder.selected_analyses.size
     assert_equal 1, builder.excluded_summary[:fallback_or_suspect_count]
     assert_equal 1, builder.excluded_summary[:incomplete_count]
+  end
+
+  test "keeps structurally useful compounders provisional when quotes are stale or missing" do
+    create_analysis(
+      symbol: "PWR",
+      recommendation: "watch",
+      deterministic_score: 74,
+      strategy_type: "trend_compounder",
+      theme: "grid_infrastructure",
+      quote_quality: "stale",
+      entry_timing: nil,
+      compounder_explanation: {
+        trend_quality: { status: "strong" },
+        volatility_control: { status: "controlled" },
+        theme_alignment: { status: "supportive" },
+        valuation_extension: { status: "timing_unknown" }
+      }
+    )
+
+    builder = Signals::ChloeBriefBuilder.new(analyses: SignalAnalysis.for_date(Date.current).includes(:signal_recommendation))
+    text = builder.to_text
+
+    assert_match "PWR", text
+    assert_match "Stale quotes: 1/1", text
+    assert_match "Entry timing: Timing unknown", text
+    assert_match "Provisional: yes", text
+    assert_equal 1, builder.summary[:provisional_compounder_count]
   end
 
   test "includes strategy, theme, and dividend fields in the brief" do

@@ -5,10 +5,11 @@ A personal Rails app for importing ChartingLens signals, tracking multi-strategy
 ## Core Workflows
 
 - Import one or many ChartingLens signals into `SignalRecommendation`
+- Organize active work through first-class watchlists
 - Track manual and theme-watchlist names alongside imported breakouts
 - Review, edit, and manage recommendations and linked trades
-- Refresh tracked prices and store `PriceSnapshot` history
-- Run `Analyze Today's Signals` to rank today’s imported setups into:
+- Refresh tracked prices and store `PriceSnapshot` history for watchlisted symbols
+- Run watchlist-scoped analysis to rank active setups into:
   - Best candidates for action
   - Worth watching
   - Pass for now
@@ -65,6 +66,69 @@ The analysis workflow has two layers:
 
 Analysis results are persisted in `SignalAnalysis` so the page does not recompute them on every load.
 
+## Watchlist-Driven Workflow
+
+Watchlists are now the primary unit of active workflow in Signal Journal.
+
+- `Watchlist` stores:
+  - `name`
+  - `description`
+  - `active`
+  - `strategy_mode`
+  - `theme`
+- `WatchlistMembership` links many `SignalRecommendation` rows into each watchlist
+- a signal can belong to multiple watchlists
+
+This changes the default operating model:
+
+- imported signals can exist in history without active attention
+- only watchlisted symbols participate in the active refresh workflow
+- only watchlisted symbols are included in default analysis runs
+- each watchlist has its own:
+  - symbol roster
+  - price refresh
+  - analysis run
+  - analysis page
+
+### Managing Watchlists
+
+Use the `Watchlists` section in the main navigation to:
+
+- create, edit, and delete watchlists
+- mark watchlists active or inactive
+- add existing signals to a watchlist
+- remove memberships
+- add a symbol directly to a watchlist
+
+When you add a symbol directly and no matching `SignalRecommendation` exists yet, Signal Journal creates a lightweight manual record with:
+
+- `source = "Manual"`
+- a sensible default `strategy_type` derived from the watchlist strategy mode
+- the watchlist theme when one is present
+
+### Watchlist Analysis
+
+Each watchlist has an analysis page with:
+
+- summary counts for `buy`, `hold`, and `sell`
+- a recommendation table with score, quote quality, reasons, risks, and current price
+- links back to the full signal detail page
+
+The watchlist page uses a simple presentation mapping:
+
+- `buy_now`
+- `accumulate`
+- `strong_compounder`
+  - shown as `Buy`
+- `watch`
+- `starter_candidate`
+  - shown as `Hold`
+- `skip`
+- `avoid`
+  - shown as `Sell`
+
+This keeps the UI readable while preserving the underlying tactical versus compounder scoring logic in `SignalAnalysis`.
+
 `Buy Now` is intentionally rare and remains breakout-specific. A breakout signal only becomes `Buy Now` when setup quality, quote quality, momentum, and breakout gates all pass. Compounder-style names reuse the normalized internal recommendation values, but the UI renders strategy-aware language such as `accumulate`, `strong compounder`, `watch`, or `avoid`.
 
 Breakout analysis now also supports a narrow intermediate layer for strong near-breakout setups:
@@ -82,9 +146,11 @@ Breakout analysis now also supports a narrow intermediate layer for strong near-
 
 `pre_breakout_score` explains how close a breakout watch is to becoming actionable before full confirmation. It helps distinguish a boring watch from a rare early-actionable watch without weakening the stricter `Buy Now` gates.
 
-Pricing refresh is now separated from analysis. Analyze Today uses the latest stored prices and warns when too many of today's signals still have stale or missing quotes.
+Pricing refresh is now separated from analysis. Analyze Today uses the latest stored prices for watchlisted symbols and warns when too many active names still have stale or missing quotes.
 
 The app uses a manual Sidekiq fan-out for stale pricing refreshes. From the dashboard jobs section, you can enqueue a refresh pass that finds symbols not updated yet today and fans them out into delayed batches. By default it enqueues batches of `8` symbols spaced `1` minute apart, prioritizing `new` signals first. You can also fetch pricing on demand from each signal row or show page via `Fetch Latest Pricing`.
+
+Compounders now have a parallel intake path as well. Signal Journal keeps a curated universe in `config/compounder_universe.yml`, syncs those symbols into `SignalRecommendation`, enriches them through Twelve Data, and then runs the same persisted analysis flow the dashboard already uses for tactical signals.
 
 If prices change after an analysis has already been saved, the Analyze Today page marks that saved analysis as out of date and prompts you to re-run analysis with current prices.
 
@@ -114,6 +180,7 @@ docker compose run --rm web bin/rails console
 docker compose run --rm web bin/rails runner 'RefreshTrackedPricesJob.perform_now'
 docker compose run --rm web bin/rails runner 'BackfillDailyCloseJob.perform_now'
 docker compose run --rm web bin/rails runner 'RefreshStalePricesJob.perform_now'
+docker compose run --rm web bin/rails runner 'RefreshCompounderUniverseJob.perform_now'
 docker compose run --rm web bin/rake signals:backup
 ```
 
@@ -146,6 +213,15 @@ When using Twelve Data, the app batches symbols into small quote requests instea
 
 For higher-quality deterministic analysis, the app may also request a small recent daily time series from Twelve Data for stronger candidates. That history is used to estimate short-term momentum and breakout readiness conservatively.
 
+For curated compounder names, Twelve Data also powers a background enrichment layer:
+
+- `profile`-style metadata is used for sector and industry tagging when available
+- dividend history is used to estimate dividend growth rate and trailing growth years
+- longer daily price history is used to derive 1Y and 3Y price returns
+- total return is currently approximated as price return plus current dividend yield when a fuller dividend total-return series is not available
+
+The compounder universe pipeline is additive. It does not replace the breakout workflow and it does not fetch data directly from the dashboard request cycle.
+
 If Twelve Data responds with HTTP `429`, the app logs the rate-limit event, sleeps for `60` seconds, and retries that batch once. If the retry still fails, the affected symbols are marked as fallback/error and the refresh continues safely.
 
 The app also runs quote-quality checks after refresh to detect suspicious patterns such as:
@@ -168,11 +244,13 @@ bin/rails runner 'RefreshStalePricesJob.perform_now'
 
 It is designed to:
 
-- only refresh symbols that have not been updated yet today
+- only refresh symbols that are in active watchlists and have not been updated yet today
 - prioritize `new` signals before older tracked setups
 - split stale symbols into delayed jobs instead of refreshing everything inline
 - default to batches of 8 symbols spaced 1 minute apart
 - preserve existing `last_price` values when a fresh quote fails
+
+You can also refresh prices from an individual watchlist page, which limits the refresh to just that watchlist’s members.
 
 In this Docker setup, Sidekiq runs in the `worker` service and executes each delayed stale-price batch after you enqueue the coordinator job from the dashboard or a Rails command.
 
@@ -196,6 +274,79 @@ SIDEKIQ_WEB_PASSWORD=change_me
 ```
 
 The main dashboard also shows a lightweight summary of queued, scheduled, retrying, and processed jobs.
+
+## Intraday Monitoring And Notifications
+
+Signal Journal now runs a daytime market pulse through `Signals::IntradayMonitorJob`.
+
+- scheduler cadence:
+  - every `5` minutes during market hours for price refresh and lightweight monitoring
+  - every `10` minutes for heavier analysis refresh, alert generation, and notification dispatch
+- market-hours window:
+  - weekdays
+  - `09:30` to `16:00` in `America/New_York`
+- config:
+  - `config/intraday_monitor.yml`
+  - `SIGNALS_INTRADAY_ENABLED=false` disables the recurring scheduler without removing the manual dashboard controls
+
+The daytime cycle is:
+
+1. refresh monitored prices
+2. refresh compounder enrichment when an analysis cycle is due
+3. rerun analysis for the monitored set
+4. generate state-transition alerts
+5. store in-app notifications
+6. send email for medium/high priority notification types
+
+The monitored set is intentionally narrower than the full universe. It prioritizes watchlisted names, especially:
+
+- elite and strong names
+- starter candidates
+- active watch names
+- compounder candidates
+- symbols with recent alerts
+
+### Verifying The Scheduler
+
+You can confirm the system is alive in three places:
+
+- the dashboard header and pricing strip:
+  - `Live Monitoring Active`
+  - `Last scheduler pulse`
+  - `Last notification dispatch`
+- the `Recent Notifications` section:
+  - shows both market events and scheduler failures
+- Sidekiq Web at `/admin/sidekiq`
+
+The app also persists heartbeat rows for:
+
+- `scheduler_pulse`
+- `market_pulse`
+- `price_refresh`
+- `analysis_refresh`
+- `alert_generation`
+- `notification_dispatch`
+
+If a cycle fails, the failure is logged, stored in `SystemHeartbeat`, and surfaced as an in-app notification. Repeated scheduler failures can also send email.
+
+### Notification Channels
+
+Phase 1 notification channels are:
+
+- in-app notifications on the dashboard
+- email notifications through Action Mailer
+
+Email delivery is provider-agnostic at the app layer. Configure Action Mailer with the SMTP or transactional provider you prefer, such as Zoho or Postmark, and then enable the Signal Journal notification layer with:
+
+```bash
+NOTIFICATION_EMAIL_ENABLED=true
+NOTIFICATION_EMAIL_RECIPIENTS=you@example.com
+NOTIFICATION_EMAIL_PROVIDER=postmark
+NOTIFICATION_EMAIL_COOLDOWN_MINUTES=60
+MAILER_SENDER=signals@example.com
+```
+
+The business logic does not hard-code Postmark or Zoho. It uses Action Mailer, and the provider-specific configuration stays in environment or Rails mailer settings.
 
 ## Signal Backup
 
@@ -258,6 +409,45 @@ Manual idea entry is a first-class workflow now. You can create `SignalRecommend
 - `Chloe`
 - `Manual`
 - `ThemeWatch`
+
+## Compounder Universe Pipeline
+
+Signal Journal can now build a maintained compounder sleeve alongside daily breakout imports.
+
+- Curated universe definition:
+  - stored in `config/compounder_universe.yml`
+  - each entry includes symbol, source, default strategy type, theme, sub-theme, active flag, sector/industry fallback, and rationale notes
+- Sync layer:
+  - `Signals::CompounderUniverseSync` upserts the curated candidates into `SignalRecommendation` for the current analysis date
+- Twelve Data enrichment:
+  - `MarketData::Providers::TwelveDataFundamentalsProvider`
+  - `MarketData::Providers::TwelveDataDividendsProvider`
+  - `MarketData::CompounderEnrichmentService`
+- Orchestration:
+  - `RefreshCompounderUniverseJob`
+  - syncs the universe
+  - refreshes current pricing
+  - enriches sector, industry, dividend, and return fields
+  - reruns deterministic analysis and persists `SignalAnalysis`
+
+Current compounder metrics are a mix of exact and approximate values:
+
+- Exact or source-backed when available:
+  - quote-based current price
+  - sector / industry
+  - dividend history rows
+  - payout ratio and dividend yield when Twelve Data returns them
+- Derived or approximate in the current MVP:
+  - dividend growth rate from annualized dividend history
+  - years of dividend growth from trailing annual dividend totals
+  - 1Y / 3Y price return from daily close history
+  - 1Y / 3Y total return as price return plus current dividend yield when a fuller total-return series is not available
+
+To add new sectors or names later, update `config/compounder_universe.yml` and rerun:
+
+```bash
+bin/rails runner 'RefreshCompounderUniverseJob.perform_now'
+```
 
 This keeps Rails as the system of record for both short-term breakout candidates and long-term macro/theme ideas. The app does not place trades, does not auto-trade, and does not try to become a brokerage product.
 

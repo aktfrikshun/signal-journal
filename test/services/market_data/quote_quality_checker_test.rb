@@ -51,7 +51,21 @@ class MarketData::QuoteQualityCheckerTest < ActiveSupport::TestCase
     assert_equal 3, summary[:fallback_count]
     assert_equal 1, summary[:real_quote_count]
     assert_equal({ "alpha_vantage" => 1, "stub" => 3 }, summary[:provider_counts])
-    assert_match "fallback or stub data", summary[:warnings].join(" ")
+    assert_match "degraded data", summary[:warnings].join(" ")
+  end
+
+  test "reports stale and missing quotes explicitly" do
+    recommendations = [build_signal(symbol: "STALE1"), build_signal(symbol: "MISS1")]
+    quote_results = [
+      { symbol: "STALE1", latest_price: 10.5, provider: "stored_last_price", fallback_used: true, quote_quality: "stale", status: "stale" },
+      { symbol: "MISS1", latest_price: nil, provider: "unresolved", fallback_used: false, quote_quality: "missing", status: "missing" }
+    ]
+
+    summary = MarketData::QuoteQualityChecker.check(recommendations: recommendations, quote_results: quote_results)
+
+    assert_equal 1, summary[:stale_count]
+    assert_equal 1, summary[:missing_count]
+    assert_equal "warning", summary[:status]
   end
 
   test "flags quote values that are wildly inconsistent with the signal" do

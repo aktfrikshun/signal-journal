@@ -1,4 +1,16 @@
-<h1>Edit Signal Recommendation</h1>
-<%= render "form", signal_recommendation: @signal_recommendation %>
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Signal Journal</div>
+      <h1 class="app-page-title">Edit <%= @signal_recommendation.symbol %></h1>
+      <p class="app-page-subtitle">Update the structured signal record while keeping the same visual language used across intake, review, and dashboard surfaces.</p>
+    </div>
 
-<%= link_to "Back", signal_recommendations_path %>
+    <div class="app-actions">
+      <%= link_to "Back to Signals", signal_recommendations_path, class: "app-button app-button--secondary" %>
+      <%= link_to "View Signal", signal_recommendation_path(@signal_recommendation), class: "app-button app-button--primary" %>
+    </div>
+  </section>
+
+  <%= render "form", signal_recommendation: @signal_recommendation %>
+</div>

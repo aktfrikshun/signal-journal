@@ -1,0 +1,36 @@
+<section id="starter-candidates" class="<%= highlighted ? "dashboard-featured-panel" : "dashboard-section-card" %>">
+  <div class="dashboard-section-header">
+    <div>
+      <h2><%= title %></h2>
+      <p class="dashboard-section-subtitle">Early-entry names worth stalking before full confirmation or ideal compounder pullbacks.</p>
+    </div>
+    <% if highlighted %>
+      <span class="dashboard-pill dashboard-pill--warning">Primary story of the run</span>
+    <% end %>
+  </div>
+  <% if dashboard.starter_candidates.any? %>
+    <div class="dashboard-table-wrap">
+    <table class="dashboard-table">
+      <tbody>
+        <% dashboard.starter_candidates.each do |analysis| %>
+          <tr>
+            <td>
+              <div class="dashboard-table__symbol">
+                <%= link_to analysis.signal_recommendation.symbol, signal_recommendation_path(analysis.signal_recommendation) %>
+                <span class="dashboard-table__muted"><%= strategy_type_label(analysis.strategy_type) %></span>
+              </div>
+            </td>
+            <td><span class="<%= dashboard_badge_class('timing', analysis.entry_timing) %>"><%= dashboard_timing_label(analysis) %></span></td>
+            <td><span class="dashboard-pill dashboard-pill--slate"><%= analysis.confidence.to_s.humanize %></span></td>
+            <td><%= analysis.pre_breakout_score.present? ? "Pre-B/O #{number_with_precision(analysis.pre_breakout_score, precision: 0)}" : "Comp #{number_with_precision(analysis.compounder_score, precision: 0)}" %></td>
+            <td><%= analysis.momentum_score.present? ? "Momentum #{number_with_precision(analysis.momentum_score, precision: 0)}" : dashboard_theme_label(analysis.theme) %></td>
+            <td class="dashboard-table__muted"><%= analysis.summary %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+  <% else %>
+    <%= render "empty_state", message: dashboard.compact_empty_state_for(:starter_candidates), icon: "starter" %>
+  <% end %>
+</section>

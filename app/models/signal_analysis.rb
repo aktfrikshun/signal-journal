@@ -3,8 +3,11 @@ class SignalAnalysis < ApplicationRecord
   STRATEGY_TYPES = SignalRecommendation::STRATEGY_TYPES.freeze
   STRATEGY_GROUPS = SignalRecommendation::STRATEGY_GROUPS.freeze
   ENTRY_TIMINGS = %w[early optimal late].freeze
+  TIERS = %w[elite strong watchlist discard].freeze
 
   belongs_to :signal_recommendation
+  has_many :signal_alerts, dependent: :destroy
+  has_many :previous_signal_alerts, class_name: "SignalAlert", foreign_key: :previous_signal_analysis_id, dependent: :nullify, inverse_of: :previous_signal_analysis
 
   validates :signal_recommendation_id, presence: true
   validates :analysis_date, presence: true
@@ -40,6 +43,20 @@ class SignalAnalysis < ApplicationRecord
     types = SignalRecommendation.strategy_types_for_group(group)
     types.present? ? where(strategy_type: types) : none
   }
+  scope :by_tier, ->(tier) {
+    case tier.to_s
+    when "elite"
+      where("ranking_score >= ? AND confidence = ? AND entry_timing = ? AND recommendation IN (?)", 85, "high", "optimal", %w[buy_now watch])
+    when "strong"
+      where("ranking_score >= ? AND ranking_score < ? AND recommendation IN (?) AND (entry_timing IS NULL OR entry_timing != ?)", 70, 85, %w[buy_now watch], "late")
+    when "watchlist"
+      where("(recommendation = ? OR starter_candidate = ? OR entry_timing = ?) AND ranking_score >= ? AND ranking_score < ?", "watch", true, "early", 45, 70)
+    when "discard"
+      where("recommendation = ? OR ranking_score < ? OR confidence = ? OR entry_timing = ?", "skip", 45, "low", "late")
+    else
+      none
+    end
+  }
   scope :elite_trade_setups, -> {
     by_strategy_group("trade_setup")
       .where(recommendation: %w[buy_now watch])
@@ -51,6 +68,9 @@ class SignalAnalysis < ApplicationRecord
       .where(recommendation: %w[buy_now watch])
       .where("ranking_score >= ?", 65)
       .ordered_for_surface
+  }
+  scope :with_recent_alerts, ->(hours = 48) {
+    joins(:signal_alerts).merge(SignalAlert.active.where("signal_alerts.triggered_at >= ?", hours.to_i.hours.ago)).distinct
   }
 
   def good_reasons_list
@@ -120,6 +140,24 @@ class SignalAnalysis < ApplicationRecord
 
   def strategy_group
     self.class.strategy_group_for(strategy_type || signal_recommendation&.strategy_type)
+  end
+
+  def compounder_metrics?
+    strategy_group == "compounder" && [
+      compounder_score,
+      dividend_yield,
+      price_return_1y,
+      total_return_1y
+    ].any?(&:present?)
+  end
+
+  def tier
+    return "discard" if skip_recommendation? || ranking_score.to_f < 45 || low_confidence? || late_entry?
+    return "elite" if ranking_score.to_f >= 85 && high_confidence? && optimal_entry? && recommendation.in?(%w[buy_now watch])
+    return "strong" if ranking_score.to_f >= 70 && !late_entry? && recommendation.in?(%w[buy_now watch])
+    return "watchlist" if watch_recommendation? || starter_candidate? || early_entry?
+
+    "discard"
   end
 
   def self.strategy_group_for(strategy_type)

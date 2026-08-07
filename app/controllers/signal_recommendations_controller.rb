@@ -51,7 +51,7 @@ class SignalRecommendationsController < ApplicationController
   end
 
   def parse_signal
-    raw_text = params[:signal_snapshot].to_s.strip
+    raw_text = parse_signal_snapshot_text
     @parsed_signals = Signals::ChartingLensParser.parse(raw_text)
 
     if @parsed_signals.empty?
@@ -69,7 +69,7 @@ class SignalRecommendationsController < ApplicationController
         source: "ChartingLens",
         strategy_type: "breakout_trade"
       )
-      @signal_recommendation.assign_attributes(@parsed_signals.first)
+      @signal_recommendation.assign_attributes(sanitized_signal_attributes(@parsed_signals.first))
 
       parsed_fields = @parsed_signals.first.keys.map(&:to_s).join(", ")
       flash.now[:notice] = "Parsed fields: #{parsed_fields}"
@@ -104,22 +104,24 @@ class SignalRecommendationsController < ApplicationController
         next
       end
 
+      safe_attributes = sanitized_signal_attributes(signal_params)
+
       # Find existing or create new
       existing = SignalRecommendation.find_by(
-        symbol: signal_params[:symbol],
-        recommendation_date: signal_params[:recommendation_date],
-        source: signal_params[:source]
+        symbol: safe_attributes[:symbol],
+        recommendation_date: safe_attributes[:recommendation_date],
+        source: safe_attributes[:source]
       )
 
       if existing
-        existing.assign_attributes(signal_params.except(:save))
+        existing.assign_attributes(safe_attributes)
         if existing.save
           updated_count += 1
         else
           failed_count += 1
         end
       else
-        recommendation = SignalRecommendation.new(signal_params.except(:save))
+        recommendation = SignalRecommendation.new(safe_attributes)
         if recommendation.save
           created_count += 1
         else
@@ -200,6 +202,12 @@ class SignalRecommendationsController < ApplicationController
       :asset_intensity_score,
       :dividend_yield,
       :dividend_growth_years,
+      :dividend_growth_rate,
+      :payout_ratio,
+      :price_return_1y,
+      :price_return_3y,
+      :total_return_1y,
+      :total_return_3y,
       :compounder_score,
       :breakout_trade_score,
       :theme_alignment_score,
@@ -238,5 +246,20 @@ class SignalRecommendationsController < ApplicationController
     end.map do |signal|
       signal.is_a?(ActionController::Parameters) ? signal.to_unsafe_h.with_indifferent_access : signal.with_indifferent_access
     end
+  end
+
+  def sanitized_signal_attributes(signal_params)
+    signal_params
+      .except(:save)
+      .with_indifferent_access
+      .slice(*SignalRecommendation.attribute_names.map(&:to_sym))
+  end
+
+  def parse_signal_snapshot_text
+    [
+      params[:signal_snapshot],
+      params.dig(:signal_recommendation, :signal_snapshot),
+      params.dig(:form, :signal_snapshot)
+    ].find(&:present?).to_s.strip
   end
 end

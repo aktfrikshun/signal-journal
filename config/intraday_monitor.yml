@@ -1,0 +1,22 @@
+default: &default
+  enabled: true
+  interval_minutes: 5
+  analysis_interval_minutes: 10
+  market_open: "09:30"
+  market_close: "16:00"
+  timezone: "America/New_York"
+  max_symbols: 40
+  duplicate_suppression_minutes: 45
+  minimum_price_move_pct: 1.0
+  minimum_confidence_levels:
+    - high
+    - medium
+
+development:
+  <<: *default
+
+test:
+  <<: *default
+
+production:
+  <<: *default

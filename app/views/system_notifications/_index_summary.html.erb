@@ -1,0 +1,11 @@
+<div id="<%= local_assigns.fetch(:id, "notifications_index_summary") %>" class="dashboard-section-header">
+  <div>
+    <h2>Notification Inbox</h2>
+    <p class="dashboard-section-subtitle">Live monitoring updates, alert transitions, and operational failures.</p>
+  </div>
+  <div class="dashboard-meta-row">
+    <span class="dashboard-pill dashboard-pill--info"><%= dashboard_count_label(SystemNotification.unread.count, "unread") %></span>
+    <span class="dashboard-pill dashboard-pill--danger"><%= dashboard_count_label(SystemNotification.active.where(severity: "high").count, "high severity") %></span>
+    <span class="dashboard-pill dashboard-pill--slate"><%= dashboard_count_label(notifications.size, "visible item", "visible items") %></span>
+  </div>
+</div>

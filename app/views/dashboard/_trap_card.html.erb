@@ -1,0 +1,23 @@
+<div class="dashboard-trap-card">
+  <div class="dashboard-trap-card__top">
+    <div>
+      <p class="dashboard-symbol"><%= row[:symbol] %></p>
+      <p class="dashboard-metadata"><%= strategy_type_label(row[:strategy_type]) %></p>
+    </div>
+    <div class="dashboard-score">
+      <p class="dashboard-score__value"><%= number_with_precision(row[:ranking_score] || row[:deterministic_score], precision: 0) %></p>
+      <div class="dashboard-score__label">Ranking score</div>
+    </div>
+  </div>
+
+  <div class="dashboard-badge-row">
+    <span class="<%= dashboard_badge_class('timing', row[:entry_timing]) %>"><%= dashboard_timing_label(row[:entry_timing]) %></span>
+    <span class="<%= dashboard_trap_class(row[:trap_category]) %>"><%= row[:trap_label] %></span>
+    <span class="<%= dashboard_tier_class(row[:tier]) %>"><%= dashboard_tier_label(row[:tier]) %></span>
+  </div>
+
+  <p class="dashboard-trap-card__reason"><%= row[:trap_reason].presence || "Structure does not justify action right now." %></p>
+  <div class="dashboard-card-actions">
+    <%= link_to "View details", signal_recommendation_path(row[:signal_recommendation_id]), class: "dashboard-link" %>
+  </div>
+</div>

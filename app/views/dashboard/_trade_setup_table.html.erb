@@ -1,0 +1,47 @@
+<section id="tactical-setups" class="dashboard-table-card">
+  <div class="dashboard-section-header">
+    <div>
+      <h2>Tactical Trade Setups</h2>
+      <p class="dashboard-section-subtitle">Confirmed breakouts, high-tension starter names, and tactical watch rows.</p>
+    </div>
+    <%= link_to "View All", signal_recommendations_path(strategy_group: "trade_setup"), class: "dashboard-link" %>
+  </div>
+  <% if dashboard.tactical_trade_setups.values.flatten.empty? %>
+    <%= render "empty_state", message: dashboard.compact_empty_state_for(:confirmed_breakouts), icon: "signal" %>
+  <% else %>
+  <% {
+    "Confirmed Breakouts" => dashboard.tactical_trade_setups[:confirmed_breakouts],
+    "Starter Candidates" => dashboard.tactical_trade_setups[:starter_candidates],
+    "Watchlist" => dashboard.tactical_trade_setups[:watchlist]
+  }.each do |label, analyses| %>
+    <h3><%= label %></h3>
+    <% if analyses.any? %>
+      <div class="dashboard-table-wrap">
+      <table class="dashboard-table">
+        <tbody>
+          <% analyses.each do |analysis| %>
+            <tr>
+              <td>
+                <div class="dashboard-table__symbol">
+                  <%= link_to analysis.signal_recommendation.symbol, signal_recommendation_path(analysis.signal_recommendation) %>
+                  <span class="dashboard-table__muted"><%= strategy_type_label(analysis.strategy_type) %></span>
+                </div>
+              </td>
+              <td><span class="<%= dashboard_badge_class('recommendation', analysis.display_recommendation) %>"><%= analysis.display_recommendation.to_s.humanize %></span></td>
+              <td><span class="<%= dashboard_badge_class('timing', analysis.entry_timing) %>"><%= dashboard_timing_label(analysis) %></span></td>
+              <td><span class="dashboard-pill dashboard-pill--slate"><%= analysis.confidence.to_s.humanize %></span></td>
+              <td><span class="dashboard-emphasis"><%= number_with_precision(analysis.ranking_score, precision: 0) %></span></td>
+              <td>B/O <%= number_with_precision(analysis.breakout_score, precision: 0) %></td>
+              <td>Mom <%= number_with_precision(analysis.momentum_score, precision: 0) %></td>
+              <td><%= analysis.pre_breakout_score.present? ? "Pre #{number_with_precision(analysis.pre_breakout_score, precision: 0)}" : "—" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      </div>
+    <% else %>
+      <p class="dashboard-section-note">No names in this tactical bucket for the current filters.</p>
+    <% end %>
+  <% end %>
+  <% end %>
+</section>

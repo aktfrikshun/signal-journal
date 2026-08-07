@@ -1,0 +1,55 @@
+<section id="compounder-leaders" class="dashboard-table-card">
+  <div class="dashboard-section-header">
+    <div>
+      <h2>Compounder Leaders</h2>
+      <p class="dashboard-section-subtitle">Trend, dividend, and theme-watchlist names that still look thesis-driven rather than twitchy.</p>
+    </div>
+    <%= link_to "View All", signal_recommendations_path(strategy_group: "compounder"), class: "dashboard-link" %>
+  </div>
+  <% if dashboard.compounder_leaders.values.flatten.empty? %>
+    <%= render "empty_state", message: dashboard.compact_empty_state_for(:compounders), icon: "compounder" %>
+  <% else %>
+  <% {
+    "Trend" => dashboard.compounder_leaders[:trend],
+    "Dividend" => dashboard.compounder_leaders[:dividend],
+    "Theme Watchlist" => dashboard.compounder_leaders[:theme_watchlist],
+    "Pullback Ready" => dashboard.compounder_leaders[:pullback_ready]
+  }.each do |label, analyses| %>
+    <h3><%= label %></h3>
+    <% if analyses.any? %>
+      <div class="dashboard-table-wrap">
+      <table class="dashboard-table">
+        <tbody>
+          <% analyses.each do |analysis| %>
+            <tr>
+              <td>
+                <div class="dashboard-table__symbol">
+                  <%= link_to analysis.signal_recommendation.symbol, signal_recommendation_path(analysis.signal_recommendation) %>
+                  <span class="dashboard-table__muted"><%= dashboard_theme_label(analysis.theme || analysis.signal_recommendation.theme) %></span>
+                </div>
+              </td>
+              <td><span class="<%= dashboard_badge_class('recommendation', analysis.display_recommendation) %>"><%= analysis.display_recommendation.to_s.humanize %></span></td>
+              <td><span class="<%= dashboard_badge_class('timing', analysis.entry_timing) %>"><%= dashboard_timing_label(analysis) %></span></td>
+              <td><span class="dashboard-pill dashboard-pill--slate"><%= analysis.confidence.to_s.humanize %></span></td>
+              <td><span class="dashboard-emphasis"><%= number_with_precision(analysis.ranking_score, precision: 0) %></span></td>
+              <td>Comp <%= number_with_precision(analysis.compounder_score, precision: 0) %></td>
+              <td>Yield <%= analysis.dividend_yield.present? ? number_to_percentage(analysis.dividend_yield, precision: 1) : "—" %></td>
+              <td>1Y TR <%= analysis.total_return_1y.present? ? number_to_percentage(analysis.total_return_1y, precision: 0) : "—" %></td>
+              <td>3Y TR <%= analysis.total_return_3y.present? ? number_to_percentage(analysis.total_return_3y, precision: 0) : "—" %></td>
+              <td>
+                Theme <%= number_with_precision(analysis.theme_alignment_score, precision: 0) %>
+                <% if analysis.metadata_json["provisional"] == true %>
+                  <div class="dashboard-table__muted">Provisional: price refresh needed</div>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      </div>
+    <% else %>
+      <p class="dashboard-section-note">No compounder leaders matched the current filters.</p>
+    <% end %>
+  <% end %>
+  <% end %>
+</section>

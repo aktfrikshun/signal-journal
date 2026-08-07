@@ -1,0 +1,13 @@
+<div id="<%= local_assigns.fetch(:id, "dashboard_notifications_summary") %>" class="dashboard-section-header">
+  <div>
+    <h2>Recent Notifications</h2>
+    <p class="dashboard-section-subtitle">In-app signals, failures, and alert-worthy changes from the live scheduler.</p>
+  </div>
+  <div class="dashboard-meta-row">
+    <% if local_assigns.key?(:monitoring_healthy) %>
+      <span class="<%= dashboard_badge_class("alert", monitoring_healthy ? "low" : "high") %>"><%= monitoring_healthy ? "Engine healthy" : "Needs attention" %></span>
+    <% end %>
+    <span class="<%= dashboard_badge_class("alert", unread_count.positive? ? "high" : "low") %>"><%= unread_count.positive? ? "#{unread_count} unread" : "All read" %></span>
+    <span class="dashboard-pill dashboard-pill--slate"><%= dashboard_count_label(alerts_today_count, "alert today", "alerts today") %></span>
+  </div>
+</div>

@@ -1,0 +1,89 @@
+<%= form_with url: dashboard_path, method: :get, local: true do |f| %>
+  <section class="dashboard-filters">
+    <div class="dashboard-filters__header">
+      <div class="dashboard-cluster">
+        <%= dashboard_icon("filter") %>
+        <div>
+          <h2>Filters</h2>
+          <p class="dashboard-section-subtitle">Tune the dashboard view by strategy, timing, confidence, and theme.</p>
+        </div>
+      </div>
+    </div>
+    <div class="dashboard-filters__row">
+    <div>
+      <%= f.label :strategy_group %><br>
+      <%= f.select :strategy_group, options_for_select(dashboard.filter_options[:strategy_groups].map { |value| [strategy_group_label(value), value] }, dashboard.filters[:strategy_group]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :strategy_type %><br>
+      <%= f.select :strategy_type, options_for_select(dashboard.filter_options[:strategy_types].map { |value| [strategy_type_label(value), value] }, dashboard.filters[:strategy_type]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :theme %><br>
+      <%= f.select :theme, options_for_select(dashboard.filter_options[:themes].map { |value| [dashboard_theme_label(value), value] }, dashboard.filters[:theme]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :sub_theme %><br>
+      <%= f.select :sub_theme, options_for_select(dashboard.filter_options[:sub_themes].map { |value| [dashboard_theme_label(value, kind: :sub_theme), value] }, dashboard.filters[:sub_theme]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :recommendation %><br>
+      <%= f.select :recommendation, options_for_select(dashboard.filter_options[:recommendations].map { |value| [value.humanize, value] }, dashboard.filters[:recommendation]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :tier %><br>
+      <%= f.select :tier, options_for_select(dashboard.filter_options[:tiers].map { |value| [dashboard_tier_label(value), value] }, dashboard.filters[:tier]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :entry_timing %><br>
+      <%= f.select :entry_timing, options_for_select(dashboard.filter_options[:entry_timings].map { |value| [value.humanize, value] }, dashboard.filters[:entry_timing]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :confidence %><br>
+      <%= f.select :confidence, options_for_select(dashboard.filter_options[:confidences].map { |value| [value.humanize, value] }, dashboard.filters[:confidence]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :source %><br>
+      <%= f.select :source, options_for_select(dashboard.filter_options[:sources], dashboard.filters[:source]), include_blank: "All" %>
+    </div>
+    <div>
+      <%= f.label :recent_alerts, "Recent Alerts" %><br>
+      <%= f.select :recent_alerts, options_for_select([["All", ""], ["Yes", "true"]], dashboard.filters[:recent_alerts] ? "true" : ""), {} %>
+    </div>
+    <div>
+      <%= f.label :search %><br>
+      <%= f.search_field :search, value: dashboard.filters[:search], placeholder: "Symbol or theme" %>
+    </div>
+    <div>
+      <%= f.label :analysis_date, "Analysis Date" %><br>
+      <%= f.date_field :analysis_date, value: dashboard.filters[:analysis_date] %>
+    </div>
+    <div class="dashboard-filter-actions">
+      <%= f.submit "Apply" %>
+      <%= link_to "Clear", dashboard_path, class: "dashboard-button dashboard-button--ghost" %>
+    </div>
+  </div>
+</section>
+<% end %>
+
+<% if dashboard.filter_chip_values.any? %>
+  <div class="dashboard-filter-chips">
+    <% dashboard.filter_chip_values.each do |key, value| %>
+      <% display_value = case key.to_sym
+                        when :theme
+                          dashboard_theme_label(value)
+                        when :sub_theme
+                          dashboard_theme_label(value, kind: :sub_theme)
+                        when :strategy_group
+                          strategy_group_label(value)
+                        when :strategy_type
+                          strategy_type_label(value)
+                        else
+                          value.to_s.humanize
+                        end %>
+      <span class="dashboard-chip">
+        <strong><%= key.to_s.humanize %>:</strong> <%= display_value %>
+      </span>
+    <% end %>
+  </div>
+<% end %>

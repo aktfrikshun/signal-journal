@@ -1,38 +1,74 @@
-<div style="border:1px solid #ddd; border-radius:8px; padding:16px; background:white;">
-  <h2 style="margin-top:0;">Full Signal Table</h2>
+<section id="full-signal-table" class="dashboard-table-card">
+  <div class="dashboard-section-header">
+    <div>
+      <h2>Full Signal Table</h2>
+      <p class="dashboard-section-subtitle">Dense but readable snapshot of the full filtered run.</p>
+    </div>
+    <span class="dashboard-pill dashboard-pill--slate"><%= dashboard_count_label(dashboard.full_signal_rows.size, "signal") %></span>
+  </div>
   <% if dashboard.any_analysis? %>
-    <div style="overflow-x:auto;">
-      <table style="width:100%; border-collapse:collapse;">
-        <thead>
-          <tr>
-            <% ["Symbol", "Group", "Strategy", "Theme", "Source", "Display", "Confidence", "Score", "Entry Timing", "Starter", "Price Updated"].each do |heading| %>
-              <th style="border-bottom:1px solid #ddd; text-align:left; padding:8px;"><%= heading %></th>
-            <% end %>
-          </tr>
-        </thead>
-        <tbody>
-          <% dashboard.full_signal_rows.each do |analysis| %>
-            <% recommendation = analysis.signal_recommendation %>
+    <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="620px">
+      <div class="dashboard-table-wrap">
+        <table class="dashboard-table app-table--source">
+          <thead>
             <tr>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;">
-                <%= link_to recommendation.symbol, signal_recommendation_path(recommendation) %>
-              </td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= strategy_group_label(analysis.strategy_group) %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= strategy_type_label(analysis.strategy_type || recommendation.strategy_type) %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= theme_label(analysis.theme || recommendation.theme) %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= source_label(recommendation.source) %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= analysis_display_recommendation(analysis) %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0; color:<%= confidence_color(analysis.confidence) %>;"><%= analysis.confidence.to_s.humanize %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= number_with_precision(analysis.ranking_score, precision: 0) %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= analysis.entry_timing.to_s.humanize.presence || "—" %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><%= analysis.starter_candidate? ? "Yes" : "No" %></td>
-              <td style="padding:8px; border-bottom:1px solid #f0f0f0;"><small><%= price_last_updated_label(recommendation) %></small></td>
+              <th data-field="symbol">Sym</th>
+              <th data-field="strategy">Strategy</th>
+              <th data-field="recommendation">Rec</th>
+              <th data-field="tier">Tier</th>
+              <th data-field="timing">Timing</th>
+              <th data-field="confidence">Conf</th>
+              <th data-field="rank" data-type="number">Rank</th>
+              <th data-field="breakout" data-type="number">Breakout</th>
+              <th data-field="momentum" data-type="number">Momentum</th>
+              <th data-field="compounder" data-type="number">Comp</th>
+              <% if dashboard.show_compounder_return_columns? %>
+                <th data-field="yield" data-type="number">Yield</th>
+                <th data-field="return_1y" data-type="number">1Y TR</th>
+                <th data-field="return_3y" data-type="number">3Y TR</th>
+              <% end %>
+              <th data-field="theme">Theme</th>
+              <th data-field="starter">Starter</th>
+              <th data-field="updated">Updated</th>
             </tr>
-          <% end %>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            <% dashboard.full_signal_rows.each do |analysis| %>
+              <% recommendation = analysis.signal_recommendation %>
+              <tr>
+                <td>
+                  <div class="dashboard-table__symbol">
+                    <%= link_to recommendation.symbol, signal_recommendation_path(recommendation) %>
+                    <span class="dashboard-table__muted"><%= dashboard_theme_label(recommendation.sub_theme, kind: :sub_theme) %></span>
+                  </div>
+                </td>
+                <td><%= strategy_type_label(analysis.strategy_type || recommendation.strategy_type) %></td>
+                <td><span class="<%= dashboard_badge_class('recommendation', analysis.display_recommendation) %>"><%= analysis.display_recommendation.to_s.humanize %></span></td>
+                <td><span class="<%= dashboard_tier_class(analysis.tier) %>"><%= dashboard_tier_label(analysis.tier) %></span></td>
+                <td><span class="<%= dashboard_badge_class('timing', analysis.entry_timing) %>"><%= dashboard_timing_label(analysis) %></span></td>
+                <td><span class="dashboard-pill dashboard-pill--slate"><%= analysis.confidence.to_s.humanize %></span></td>
+                <td><span class="dashboard-emphasis"><%= number_with_precision(analysis.ranking_score, precision: 0) %></span></td>
+                <td><%= analysis.breakout_score.present? ? number_with_precision(analysis.breakout_score, precision: 0) : "—" %></td>
+                <td><%= analysis.momentum_score.present? ? number_with_precision(analysis.momentum_score, precision: 0) : "—" %></td>
+                <td><%= analysis.compounder_score.present? ? number_with_precision(analysis.compounder_score, precision: 0) : "—" %></td>
+                <% if dashboard.show_compounder_return_columns? %>
+                  <td><%= analysis.dividend_yield.present? ? number_to_percentage(analysis.dividend_yield, precision: 1) : "—" %></td>
+                  <td><%= analysis.total_return_1y.present? ? number_to_percentage(analysis.total_return_1y, precision: 0) : "—" %></td>
+                  <td><%= analysis.total_return_3y.present? ? number_to_percentage(analysis.total_return_3y, precision: 0) : "—" %></td>
+                <% end %>
+                <td>
+                  <div><%= dashboard_theme_label(analysis.theme || recommendation.theme) %></div>
+                  <div class="dashboard-table__muted"><%= dashboard_theme_label(recommendation.sub_theme, kind: :sub_theme) %></div>
+                </td>
+                <td><%= analysis.starter_candidate? ? "Yes" : "No" %></td>
+                <td><span class="dashboard-table__muted"><%= price_last_updated_label(recommendation) %></span></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
     </div>
   <% else %>
-    <p style="margin:0; color:#555;">No saved analyses match the current dashboard filters.</p>
+    <%= render "empty_state", message: "No signals match the current filters. Try broadening strategy type, timing, or confidence.", icon: "signal" %>
   <% end %>
-</div>
+</section>

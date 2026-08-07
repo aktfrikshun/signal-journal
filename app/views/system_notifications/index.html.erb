@@ -1,0 +1,62 @@
+<div class="dashboard-page">
+  <section class="dashboard-header">
+    <div>
+      <div class="dashboard-header__eyebrow">
+        <%= dashboard_icon("alert") %>
+        Live inbox
+      </div>
+      <h1 class="dashboard-title">Notifications</h1>
+      <p class="dashboard-subtitle">State changes, warnings, and scheduler events in one place.</p>
+    </div>
+    <div class="dashboard-actions">
+      <%= link_to dashboard_path, class: "dashboard-button dashboard-button--ghost" do %>
+        <%= dashboard_icon("summary") %>
+        Back to Dashboard
+      <% end %>
+    </div>
+  </section>
+
+  <form action="<%= system_notifications_path %>" method="get" class="dashboard-filters">
+    <div class="dashboard-filters__header">
+      <div class="dashboard-cluster">
+        <%= dashboard_icon("filter") %>
+        <div>
+          <h2>Inbox Filters</h2>
+          <p class="dashboard-section-subtitle">Focus by kind, severity, status, or symbol.</p>
+        </div>
+      </div>
+    </div>
+    <div class="dashboard-filters__row">
+      <div>
+        <label for="kind">Kind</label><br>
+        <%= select_tag :kind, options_for_select([["All", ""]] + SignalAlert::ALERT_TYPES.map { |kind| [kind.humanize, kind] }, @inbox.filters[:kind]) %>
+      </div>
+      <div>
+        <label for="severity">Severity</label><br>
+        <%= select_tag :severity, options_for_select([["All", ""]] + SystemNotification::SEVERITIES.map { |severity| [severity.humanize, severity] }, @inbox.filters[:severity]) %>
+      </div>
+      <div>
+        <label for="status">Status</label><br>
+        <%= select_tag :status, options_for_select([["Active", "active"], ["Unread", "unread"]], @inbox.filters[:status] || "active") %>
+      </div>
+      <div>
+        <label for="symbol">Symbol</label><br>
+        <%= text_field_tag :symbol, @inbox.filters[:symbol], placeholder: "EXE" %>
+      </div>
+      <div class="dashboard-filter-actions">
+        <%= submit_tag "Apply" %>
+        <%= link_to "Clear", system_notifications_path, class: "dashboard-button dashboard-button--ghost" %>
+      </div>
+    </div>
+  </form>
+
+  <% live_stream = @inbox.filters.values.all?(&:blank?) || @inbox.filters[:status] == "active" %>
+  <% if live_stream %>
+    <%= turbo_stream_from "system_notifications_index" %>
+  <% end %>
+
+  <section class="dashboard-section-card">
+    <%= render "index_summary", notifications: @inbox.notifications, id: "notifications_index_summary" %>
+    <%= render "list", notifications: @inbox.notifications, empty_message: "No notifications match the current view.", stream_context: :index %>
+  </section>
+</div>

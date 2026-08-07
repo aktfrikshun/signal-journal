@@ -1,63 +1,142 @@
-<h1><%= @dashboard.header_title %></h1>
+<div class="dashboard-page">
+  <%= render "header", dashboard: @dashboard %>
+  <%= render "section_nav", dashboard: @dashboard %>
+  <%= render "filters", dashboard: @dashboard %>
+  <%= render "pricing_strip", dashboard: @dashboard %>
+  <%= render "run_narrative", dashboard: @dashboard %>
+  <%= render "chloe_summary_strip", dashboard: @dashboard %>
 
-<div style="display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-bottom:20px;">
-  <div>
-    <p style="margin:0; color:#555;">Analysis date: <strong><%= @dashboard.analysis_date %></strong></p>
-    <p style="margin:6px 0 0 0; color:#555;">Last analysis run: <strong><%= @dashboard.analysis_timestamp_label %></strong></p>
-  </div>
-  <div style="display:flex; gap:10px; flex-wrap:wrap;">
-    <%= link_to "Analyze Today", today_signal_analysis_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
-    <%= link_to "Today's Brief", today_chloe_brief_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
-    <%= link_to "Signals", signal_recommendations_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
-  </div>
-</div>
-
-<%= render "filter_bar", dashboard: @dashboard %>
-<%= render "chloe_summary_strip", dashboard: @dashboard %>
-
-<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:16px; margin-bottom:24px;">
-  <div style="border:1px solid #ddd; border-radius:8px; padding:14px; background:#fafafa;">
-    <h3 style="margin-top:0;">Top Opportunities</h3>
-    <% if @dashboard.top_opportunities.any? %>
-      <ul style="margin:0; padding-left:18px;">
-        <% @dashboard.top_opportunities.each do |row| %>
-          <li style="margin-bottom:8px;">
-            <strong><%= row[:symbol] %></strong>
-            <span style="color:#555;">(<%= row[:strategy_group].to_s.humanize %> / <%= strategy_type_label(row[:strategy_type]) %>)</span><br>
-            <small><%= row[:display_recommendation].to_s.humanize %>, <%= row[:entry_timing].to_s.humanize %>, score <%= number_with_precision(row[:ranking_score] || row[:deterministic_score], precision: 0) %></small>
-          </li>
-        <% end %>
-      </ul>
-    <% else %>
-      <p style="margin:0; color:#555;">No elite optimal setups surfaced for these filters.</p>
-    <% end %>
-  </div>
-
-  <div style="border:1px solid #ddd; border-radius:8px; padding:14px; background:#fafafa;">
-    <h3 style="margin-top:0;">Theme Leadership</h3>
-    <%= render "theme_leadership", themes: @dashboard.theme_leadership %>
-  </div>
-
-  <div style="border:1px solid #ddd; border-radius:8px; padding:14px; background:#f8fbff;">
-    <h3 style="margin-top:0;">Background Pricing Refresh</h3>
-    <p style="margin:0 0 8px 0;">
-      <span style="display:inline-block; padding:4px 8px; border-radius:999px; background:<%= pricing_refresh_color(@dashboard.last_price_refresh_at, stale_symbols_remaining: @dashboard.stale_symbols_remaining, queue_stats: @dashboard.pricing_queue_stats) %>; color:white; font-size:12px;">
-        <%= pricing_refresh_state(@dashboard.last_price_refresh_at, stale_symbols_remaining: @dashboard.stale_symbols_remaining, queue_stats: @dashboard.pricing_queue_stats) %>
-      </span>
-    </p>
-    <p style="margin:0 0 6px 0;">Last successful price refresh: <strong><%= price_last_updated_timestamp_label(@dashboard.last_price_refresh_at) %></strong></p>
-    <p style="margin:0 0 12px 0;">Stale symbols remaining: <strong><%= @dashboard.stale_symbols_remaining %></strong></p>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <%= button_to "Start Price Refresh", enqueue_price_refresh_path, method: :post, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; background:white; cursor:pointer;" %>
-      <%= link_to "Export Signals Backup", export_backup_signal_recommendations_path(format: :json), style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
-      <%= link_to "Jobs", sidekiq_web_path, style: "padding:8px 12px; border:1px solid #1976d2; border-radius:4px; text-decoration:none;" %>
+  <section id="watchlists" class="dashboard-section-card">
+    <div class="dashboard-section-header">
+      <div>
+        <h2>Active Watchlists</h2>
+        <p class="dashboard-section-subtitle">Only watchlisted symbols are part of the active refresh and analysis workflow.</p>
+      </div>
+      <%= link_to "Open watchlists", watchlists_path, class: "dashboard-link" %>
     </div>
+    <% if @dashboard.watchlists.any? %>
+      <div class="dashboard-card-stack">
+        <% @dashboard.watchlists.each do |row| %>
+          <% watchlist = row[:watchlist] %>
+          <div class="dashboard-mini-card">
+            <div class="dashboard-section-header">
+              <div>
+                <h3><%= link_to watchlist.name, watchlist_path(watchlist) %></h3>
+                <p class="dashboard-section-subtitle"><%= watchlist.description.to_s.truncate(90).presence || "Focused workflow list" %></p>
+              </div>
+              <span class="dashboard-pill dashboard-pill--slate"><%= row[:symbol_count] %> symbols</span>
+            </div>
+            <div class="dashboard-keyline">
+              <span><strong>Mode:</strong> <%= watchlist_strategy_mode_label(watchlist.strategy_mode) %></span>
+              <span><strong>Stale:</strong> <%= row[:stale_count] %></span>
+            </div>
+            <div class="dashboard-card-actions">
+              <%= link_to "Open", watchlist_path(watchlist), class: "dashboard-link" %>
+              <%= link_to "Analysis", analysis_watchlist_path(watchlist), class: "dashboard-link" %>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <%= render "empty_state", message: "No active watchlists yet. Create one to define the symbols the app should actively monitor.", icon: "summary" %>
+    <% end %>
+  </section>
+
+  <section id="recent-notifications" class="dashboard-section-card <%= "dashboard-section-card--featured" if @dashboard.recent_notifications.any? %>">
+    <%= turbo_stream_from "system_notifications_dashboard" %>
+    <%= render "system_notifications/dashboard_summary",
+               id: "dashboard_notifications_summary",
+               notifications: @dashboard.recent_notifications,
+               monitoring_healthy: @dashboard.monitoring_healthy?,
+               unread_count: @dashboard.unread_notification_count,
+               alerts_today_count: @dashboard.alerts_today_count %>
+    <%= render "system_notifications/list",
+               notifications: @dashboard.recent_notifications,
+               empty_message: "No recent notifications yet. The scheduler will populate this as the day evolves.",
+               stream_context: :dashboard %>
+    <div class="dashboard-inline-link">
+      <%= link_to "Open full inbox", system_notifications_path, class: "dashboard-link" %>
+    </div>
+  </section>
+
+  <section id="recent-alerts" class="dashboard-section-card <%= "dashboard-section-card--featured" if @dashboard.recent_alerts.any? %>">
+    <div class="dashboard-section-header">
+      <div>
+        <h2>Recent Alerts</h2>
+        <p class="dashboard-section-subtitle">State transitions that changed what deserves attention.</p>
+      </div>
+      <span class="<%= dashboard_badge_class("alert", @dashboard.recent_alert_count.positive? ? "medium" : "low") %>"><%= dashboard_count_label(@dashboard.recent_alert_count, "alert") %></span>
+    </div>
+    <% if @dashboard.recent_alerts.any? %>
+      <div class="dashboard-card-stack">
+        <% @dashboard.recent_alerts.each do |alert| %>
+          <%= render "recent_alert", alert: alert %>
+        <% end %>
+      </div>
+    <% else %>
+      <%= render "empty_state", message: "No meaningful state transitions fired alerts in this run.", icon: "alert" %>
+    <% end %>
+  </section>
+
+  <% if @dashboard.watchful_mode? %>
+    <%= render "starter_candidates", dashboard: @dashboard, title: "Primary Watchlist", highlighted: true %>
+  <% end %>
+
+  <div class="dashboard-grid dashboard-grid--two">
+    <section id="top-opportunities" class="dashboard-section-card <%= "dashboard-section-card--featured" if @dashboard.top_opportunities.any? %>">
+      <div class="dashboard-section-header">
+        <div>
+          <h2>Top Opportunities</h2>
+          <p class="dashboard-section-subtitle">Highest conviction names first, across tactical and compounder setups.</p>
+        </div>
+        <span class="dashboard-pill dashboard-pill--info"><%= dashboard_count_label(@dashboard.top_opportunities.size, "setup") %></span>
+      </div>
+      <% if @dashboard.top_opportunities.any? %>
+        <div class="dashboard-card-stack">
+          <% @dashboard.top_opportunities.each do |row| %>
+            <%= render "opportunity_card", row: row, dashboard: @dashboard %>
+          <% end %>
+        </div>
+      <% else %>
+        <%= render "empty_state", message: @dashboard.compact_empty_state_for(:top_opportunities), icon: "summary" %>
+      <% end %>
+    </section>
+
+    <section id="avoid-traps" class="dashboard-section-card dashboard-section-card--quiet">
+      <div class="dashboard-section-header">
+        <div>
+          <h2>Avoid Traps</h2>
+          <p class="dashboard-section-subtitle">Disciplined veto power for stretched, weak, or low-upside setups.</p>
+        </div>
+        <span class="dashboard-pill dashboard-pill--danger"><%= dashboard_count_label(@dashboard.avoid_traps.size, "trap") %></span>
+      </div>
+      <% if @dashboard.trap_distribution.any? %>
+        <div style="margin-bottom:0.9rem;">
+          <%= render "mini_bar_list",
+                     title: nil,
+                     rows: @dashboard.trap_distribution.map { |category, count| { label: dashboard_trap_label(category), value: count, meta: nil, tone: category == "late_entry" ? "danger" : "warning" } },
+                     compact: true %>
+        </div>
+      <% end %>
+      <% if @dashboard.avoid_traps.any? %>
+        <div class="dashboard-card-stack">
+          <% @dashboard.avoid_traps.each do |row| %>
+            <%= render "trap_card", row: row %>
+          <% end %>
+        </div>
+      <% else %>
+        <%= render "empty_state", message: "No obvious traps surfaced in the current filtered set.", icon: "warning" %>
+      <% end %>
+    </section>
   </div>
-</div>
 
-<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; margin-bottom:24px;">
-  <%= render "analysis_section", title: "Tactical Trade Setups", analyses: @dashboard.tactical_trade_setups, empty_message: "No strong tactical trade setups matched these filters." %>
-  <%= render "analysis_section", title: "Compounder Leaders", analyses: @dashboard.compounder_leaders, empty_message: "No compounder leaders matched these filters." %>
-</div>
+  <%= render "emerging_trends", dashboard: @dashboard %>
 
-<%= render "signal_table", dashboard: @dashboard %>
+  <div class="dashboard-grid dashboard-grid--wide">
+    <%= render "trade_setup_table", dashboard: @dashboard %>
+    <%= render "compounder_table", dashboard: @dashboard %>
+  </div>
+
+  <%= render "starter_candidates", dashboard: @dashboard, title: "Starter Candidates / Early Entries", highlighted: false unless @dashboard.watchful_mode? %>
+  <%= render "signal_table", dashboard: @dashboard %>
+</div>

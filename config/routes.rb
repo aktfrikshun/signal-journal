@@ -16,8 +16,29 @@ Rails.application.routes.draw do
   end
 
   root to: "dashboard#show"
+  get "dashboard", to: "dashboard#show", as: :dashboard
+  get "jobs/status", to: "job_status#index", as: :job_status
+  post "jobs/status/refresh_recent_imports", to: "job_status#enqueue_recent_imports_refresh", as: :enqueue_recent_imports_refresh
+  mount ActionCable.server => "/cable"
   mount sidekiq_app => "/admin/sidekiq", as: :sidekiq_web
   post "jobs/refresh_prices", to: "dashboard#enqueue_price_refresh", as: :enqueue_price_refresh
+  post "jobs/refresh_compounders", to: "dashboard#enqueue_compounder_refresh", as: :enqueue_compounder_refresh
+  post "jobs/market_pulse", to: "dashboard#enqueue_market_pulse", as: :enqueue_market_pulse
+  resources :watchlists do
+    member do
+      post :refresh_prices
+      post :analyze
+      get :analysis
+    end
+  end
+  resources :watchlist_memberships, only: [:create, :destroy]
+
+  resources :system_notifications, only: [:index] do
+    member do
+      patch :mark_read
+      patch :dismiss
+    end
+  end
 
   resources :signal_recommendations do
     collection do

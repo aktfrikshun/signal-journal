@@ -1,88 +1,146 @@
-<h1>Signal Recommendations</h1>
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Signal Journal</div>
+      <h1 class="app-page-title">Signal Recommendations</h1>
+      <p class="app-page-subtitle">A clean notebook of imported ideas, price freshness, and strategy context across tactical trades and compounders.</p>
+      <div class="app-page-header__meta">
+        <span class="dashboard-pill dashboard-pill--slate"><%= pluralize(@signal_recommendations.size, "signal") %></span>
+        <span class="dashboard-pill dashboard-pill--outline">Standardized layouts and live table tools</span>
+      </div>
+    </div>
 
-<%= form_with url: signal_recommendations_path, method: :get, local: true do |f| %>
-  <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-    <%= f.label :symbol %>
-    <%= f.text_field :symbol, value: params[:symbol] %>
-    <%= f.label :status %>
-    <%= f.select :status, options_for_select(SignalRecommendation.statuses.keys.map { |value| [value.humanize, value] }, params[:status]), include_blank: true %>
-    <%= f.label :decision %>
-    <%= f.select :decision, options_for_select(SignalRecommendation.decisions.keys.map { |value| [value.humanize, value] }, params[:decision]), include_blank: true %>
-    <%= f.label :strategy_group %>
-    <%= f.select :strategy_group, options_for_select(signal_strategy_group_options, params[:strategy_group]), include_blank: true %>
-    <%= f.label :strategy_type %>
-    <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, params[:strategy_type]), include_blank: true %>
-    <%= f.label :theme %>
-    <%= f.select :theme, options_for_select(signal_theme_options, params[:theme]), include_blank: true %>
-    <%= f.label :source %>
-    <%= f.select :source, options_for_select(signal_source_options, params[:source]), include_blank: true %>
-    <%= f.label :recommendation_date %>
-    <%= f.date_field :recommendation_date, value: params[:recommendation_date] %>
-    <%= f.submit "Filter" %>
-    <%= link_to "Clear", signal_recommendations_path %>
-  </div>
-<% end %>
+    <div class="app-actions">
+      <%= link_to "New Signal", new_signal_recommendation_path, class: "app-button app-button--primary" %>
+      <%= link_to "Today's Analysis", today_signal_analysis_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
 
-<div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-  <%= link_to "New SignalRecommendation", new_signal_recommendation_path, class: "button" %>
-  <%= link_to "Analyze Today's Signals", today_signal_analysis_path, class: "button" %>
-</div>
+  <section class="app-filter-shell">
+    <div class="app-section-header">
+      <div>
+        <h2>Filters</h2>
+        <p class="app-section-subtitle">Narrow the signal book by source, strategy, decision state, or date.</p>
+      </div>
+    </div>
 
-<table style="width:100%; border-collapse:collapse; margin-top:12px;">
-  <thead>
-    <tr>
-      <% header = ["Symbol", "Date", "Group", "Strategy", "Theme", "Source", "Status", "Decision", "Entry", "Breakout", "Compounder", "Theme Score", "Last", "Price Updated", "Actions"] %>
-      <% header.each do |h| %>
-        <th style="border-bottom:1px solid #ccc; text-align:left; padding:8px;"><%= h %></th>
-      <% end %>
-    </tr>
-  </thead>
-  <tbody>
-    <% @signal_recommendations.each do |signal| %>
-      <%
-        row_style = ""
-        if signal.needs_decision?
-          row_style = "background-color: #fff3e0;"
-        elsif signal.paper_return_pct && signal.paper_return_pct > 0
-          row_style = "background-color: #e8f5e8;"
-        end
-      %>
-      <tr style="<%= row_style %>">
-        <td style="padding:8px;">
-          <%= signal.symbol %>
-          <% if signal.needs_decision? %>
-            <span style="color: #f57c00; font-weight: bold;">⚠️</span>
-          <% end %>
-        </td>
-        <td style="padding:8px;"><%= signal.recommendation_date %></td>
-        <td style="padding:8px;"><%= strategy_group_label(signal.strategy_group) %></td>
-        <td style="padding:8px;"><%= strategy_type_label(signal.strategy_type) %></td>
-        <td style="padding:8px;"><%= theme_label(signal.theme) %><% if signal.sub_theme.present? %><br><small><%= theme_label(signal.sub_theme) %></small><% end %></td>
-        <td style="padding:8px;"><%= source_label(signal.source) %></td>
-        <td style="padding:8px;"><%= signal.status %></td>
-        <td style="padding:8px;"><%= signal.decision %></td>
-        <td style="padding:8px;"><%= signal.entry_score || "—" %></td>
-        <td style="padding:8px;"><%= signal.breakout_trade_score || "—" %></td>
-        <td style="padding:8px;"><%= signal.compounder_score || "—" %></td>
-        <td style="padding:8px;"><%= signal.theme_alignment_score || "—" %></td>
-        <td style="padding:8px;">
-          <%= signal.last_price %>
-          <% if signal.paper_return_pct %>
-            <br><small style="color: <%= signal.paper_return_pct > 0 ? '#2e7d32' : '#d32f2f' %>">
-              (<%= number_to_percentage(signal.paper_return_pct, precision: 1) %>)
-            </small>
-          <% end %>
-        </td>
-        <td style="padding:8px;">
-          <small><%= price_last_updated_label(signal) %></small>
-        </td>
-        <td style="padding:8px;">
-          <%= link_to "View", signal_recommendation_path(signal) %> |
-          <%= link_to "Edit", edit_signal_recommendation_path(signal) %> |
-          <%= button_to "Fetch Latest Pricing", fetch_latest_price_signal_recommendation_path(signal), method: :post, form: { style: "display:inline;" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %> |
-          <%= button_to "Delete", signal_recommendation_path(signal), method: :delete, form: { style: "display:inline;" }, data: { turbo_confirm: "Are you sure?" }, style: "background:none; border:none; color:#06c; padding:0; text-decoration:underline; cursor:pointer;" %>
-        </td>
-      </tr>
+    <%= form_with url: signal_recommendations_path, method: :get, local: true do |f| %>
+      <div class="app-form-grid">
+        <div class="app-form-field">
+          <%= f.label :symbol %>
+          <%= f.text_field :symbol, value: params[:symbol], placeholder: "PWR" %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :status %>
+          <%= f.select :status, options_for_select(SignalRecommendation.statuses.keys.map { |value| [value.humanize, value] }, params[:status]), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :decision %>
+          <%= f.select :decision, options_for_select(SignalRecommendation.decisions.keys.map { |value| [value.humanize, value] }, params[:decision]), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :strategy_group %>
+          <%= f.select :strategy_group, options_for_select(signal_strategy_group_options, params[:strategy_group]), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :strategy_type %>
+          <%= f.select :strategy_type, options_for_select(signal_strategy_type_options, params[:strategy_type]), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :theme %>
+          <%= f.select :theme, options_for_select(signal_theme_options, params[:theme]), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :source %>
+          <%= f.select :source, options_for_select(signal_source_options, params[:source]), include_blank: true %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :recommendation_date %>
+          <%= f.date_field :recommendation_date, value: params[:recommendation_date] %>
+        </div>
+      </div>
+
+      <div class="app-form-actions">
+        <%= f.submit "Apply Filters", class: "app-button app-button--primary" %>
+        <%= link_to "Clear", signal_recommendations_path, class: "app-button app-button--secondary" %>
+      </div>
     <% end %>
-  </tbody>
-</table>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Signal Table</h2>
+        <p class="app-section-subtitle">Server-rendered by default and enhanced with AG Grid sorting, filtering, and resizing in the browser.</p>
+      </div>
+    </div>
+
+    <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="620px">
+      <div class="app-table-shell">
+        <table class="app-table app-table--compact app-table--source">
+          <thead>
+            <tr>
+              <th data-field="symbol">Symbol</th>
+              <th data-field="date">Date</th>
+              <th data-field="group">Group</th>
+              <th data-field="strategy">Strategy</th>
+              <th data-field="theme">Theme</th>
+              <th data-field="source">Source</th>
+              <th data-field="status">Status</th>
+              <th data-field="decision">Decision</th>
+              <th data-field="entry" data-type="number">Entry</th>
+              <th data-field="breakout" data-type="number">Breakout</th>
+              <th data-field="compounder" data-type="number">Compounder</th>
+              <th data-field="theme_score" data-type="number">Theme Score</th>
+              <th data-field="last">Last</th>
+              <th data-field="updated">Price Updated</th>
+              <th data-field="actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @signal_recommendations.each do |signal| %>
+              <tr>
+                <td>
+                  <div class="dashboard-table__symbol">
+                    <%= link_to signal.symbol, signal_recommendation_path(signal) %>
+                    <% if signal.needs_decision? %>
+                      <span class="dashboard-pill dashboard-pill--warning">Needs decision</span>
+                    <% end %>
+                  </div>
+                </td>
+                <td><%= signal.recommendation_date %></td>
+                <td><%= strategy_group_label(signal.strategy_group) %></td>
+                <td><%= strategy_type_label(signal.strategy_type) %></td>
+                <td>
+                  <div><%= theme_label(signal.theme) %></div>
+                  <div class="app-subtle"><%= theme_label(signal.sub_theme) %></div>
+                </td>
+                <td><%= source_label(signal.source) %></td>
+                <td><span class="dashboard-pill dashboard-pill--slate"><%= signal.status.to_s.humanize %></span></td>
+                <td><span class="<%= dashboard_badge_class('recommendation', signal.decision) %>"><%= signal.decision.presence&.humanize || "Pending" %></span></td>
+                <td><%= signal.entry_score || "—" %></td>
+                <td><%= signal.breakout_trade_score || "—" %></td>
+                <td><%= signal.compounder_score || "—" %></td>
+                <td><%= signal.theme_alignment_score || "—" %></td>
+                <td>
+                  <div><%= signal.last_price.present? ? number_to_currency(signal.last_price) : "—" %></div>
+                  <% if signal.paper_return_pct %>
+                    <div class="app-subtle"><%= number_to_percentage(signal.paper_return_pct, precision: 1) %></div>
+                  <% end %>
+                </td>
+                <td><span class="app-subtle"><%= price_last_updated_label(signal) %></span></td>
+                <td>
+                  <div class="app-table-actions">
+                    <%= link_to "View", signal_recommendation_path(signal), class: "dashboard-link" %>
+                    <%= link_to "Edit", edit_signal_recommendation_path(signal), class: "dashboard-link" %>
+                    <%= button_to "Refresh", fetch_latest_price_signal_recommendation_path(signal), method: :post, class: "dashboard-link", form_class: "app-inline-form" %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</div>

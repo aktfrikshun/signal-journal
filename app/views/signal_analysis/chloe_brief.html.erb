@@ -21,13 +21,23 @@
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Watch: <strong><%= @brief_summary[:watch_count] %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Skip: <strong><%= @brief_summary[:skip_count] %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Real quotes: <strong><%= @brief_summary[:real_quote_count] %>/<%= @brief_summary[:total_signals] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Stale quotes: <strong><%= @brief_summary[:stale_quote_count] %>/<%= @brief_summary[:total_signals] %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Missing quotes: <strong><%= @brief_summary[:missing_quote_count] %>/<%= @brief_summary[:total_signals] %></strong></div>
   </div>
 
   <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:20px;">
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Strategy groups: <strong><%= @brief_summary[:strategy_group_counts].map { |group, count| "#{group.to_s.humanize}: #{count}" }.join(", ") %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Strategies: <strong><%= @brief_summary[:strategy_counts].map { |strategy, count| "#{strategy.to_s.humanize}: #{count}" }.join(", ") %></strong></div>
     <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Themes: <strong><%= @brief_summary[:theme_counts].map { |theme, count| "#{theme.to_s.humanize}: #{count}" }.join(", ") %></strong></div>
+    <div style="padding:10px 12px; border:1px solid #ddd; border-radius:6px;">Provisional compounders: <strong><%= @brief_summary[:provisional_compounder_count] %></strong></div>
   </div>
+
+  <% if @brief_summary[:stale_quote_count].positive? || @brief_summary[:missing_quote_count].positive? %>
+    <div style="padding: 14px 16px; margin-bottom: 20px; border-left: 4px solid #f57c00; background: #fff8e1;">
+      <strong>Timing is partially unavailable.</strong>
+      Structurally strong compounders can still rank provisionally below, but entry timing remains unknown until fresh prices land.
+    </div>
+  <% end %>
 
   <div style="margin-bottom:24px;">
     <strong>Copy for Chloe</strong>
@@ -103,6 +113,7 @@
         <div><strong>Theme:</strong> <%= row[:theme].to_s.humanize %> / <%= row[:sub_theme].to_s.humanize %></div>
         <div><strong>Current:</strong> <%= row[:current_price].present? ? number_to_currency(row[:current_price]) : "n/a" %></div>
         <div><strong>Quote quality:</strong> <%= row[:quote_quality] || "ok" %></div>
+        <div><strong>Quote status:</strong> <%= row[:quote_status] || "real" %></div>
         <div><strong>Starter candidate:</strong> <%= row[:starter_candidate] ? "yes" : "no" %></div>
         <% if row[:strategy_type] == "breakout_trade" %>
           <div><strong>Momentum:</strong> <%= row[:momentum_score] || "n/a" %></div>
@@ -114,6 +125,11 @@
         <% if row[:strategy_type] == "dividend_compounder" %>
           <div><strong>Dividend yield:</strong> <%= row[:dividend_yield].present? ? number_to_percentage(row[:dividend_yield], precision: 2) : "n/a" %></div>
           <div><strong>Growth years:</strong> <%= row[:dividend_growth_years] || "n/a" %></div>
+        <% end %>
+        <% if row[:strategy_type].in?(%w[trend_compounder dividend_compounder theme_watchlist]) %>
+          <div><strong>1Y total return:</strong> <%= row[:total_return_1y].present? ? number_to_percentage(row[:total_return_1y], precision: 1) : "n/a" %></div>
+          <div><strong>3Y total return:</strong> <%= row[:total_return_3y].present? ? number_to_percentage(row[:total_return_3y], precision: 1) : "n/a" %></div>
+          <div><strong>Provisional:</strong> <%= row[:provisional] ? "yes" : "no" %></div>
         <% end %>
       </div>
 
@@ -133,6 +149,9 @@
       <ul style="margin:8px 0 0 18px;">
         <% if @excluded_summary[:fallback_or_suspect_count].positive? %>
           <li><%= @excluded_summary[:fallback_or_suspect_count] %> quote fallback or suspect rows</li>
+        <% end %>
+        <% if @excluded_summary[:stale_or_missing_count].positive? %>
+          <li><%= @excluded_summary[:stale_or_missing_count] %> stale or missing quote rows still shown provisionally when structure remained useful</li>
         <% end %>
         <% if @excluded_summary[:incomplete_count].positive? %>
           <li><%= @excluded_summary[:incomplete_count] %> incomplete-data rows</li>

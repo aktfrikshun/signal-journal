@@ -9,23 +9,27 @@ class MarketData::PriceRefreshServiceTest < ActiveSupport::TestCase
   end
 
   test "refresh_stale selects up to 8 unique stale symbols with new signals first" do
+    watchlist = Watchlist.create!(name: "Active", active: true)
+
     10.times do |index|
-      SignalRecommendation.create!(
+      signal = SignalRecommendation.create!(
         symbol: "NEW#{index}",
         source: "ChartingLens",
         recommendation_date: Date.current - index,
         status: "new"
       )
+      watchlist.watchlist_memberships.create!(signal_recommendation: signal) if index < 8
     end
 
-    SignalRecommendation.create!(
+    watch_signal = SignalRecommendation.create!(
       symbol: "WATCH1",
       source: "ChartingLens",
       recommendation_date: Date.current,
       status: "watching"
     )
+    watchlist.watchlist_memberships.create!(signal_recommendation: watch_signal)
 
-    SignalRecommendation.create!(
+    fresh_signal = SignalRecommendation.create!(
       symbol: "FRESH1",
       source: "ChartingLens",
       recommendation_date: Date.current,
@@ -33,6 +37,7 @@ class MarketData::PriceRefreshServiceTest < ActiveSupport::TestCase
       last_price: 100,
       latest_price_at: Time.current
     )
+    watchlist.watchlist_memberships.create!(signal_recommendation: fresh_signal)
 
     result = MarketData::PriceRefreshService.refresh_stale(limit: 8)
 

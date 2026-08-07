@@ -18,8 +18,8 @@ default: &default
   # For details on connection pooling, see Rails configuration guide
   # https://guides.rubyonrails.org/configuring.html#database-pooling
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
-  host: <%= ENV.fetch("DATABASE_HOST", "db") %>
-  port: <%= ENV.fetch("DATABASE_PORT", 5432) %>
+  host: <%= ENV.fetch("DATABASE_HOST", "localhost") %>
+  port: <%= ENV.fetch("DATABASE_PORT", 5433) %>
   username: <%= ENV.fetch("DATABASE_USERNAME", "postgres") %>
   password: <%= ENV.fetch("DATABASE_PASSWORD", "postgres") %>
 
@@ -32,8 +32,8 @@ development:
 test:
   <<: *default
   url: <%= ENV["TEST_DATABASE_URL"] if ENV["TEST_DATABASE_URL"].present? %>
-  host: <%= ENV.fetch("TEST_DATABASE_HOST", ENV.fetch("DATABASE_HOST", "db")) %>
-  port: <%= ENV.fetch("TEST_DATABASE_PORT", ENV.fetch("DATABASE_PORT", 5432)) %>
+  host: <%= ENV.fetch("TEST_DATABASE_HOST", ENV.fetch("DATABASE_HOST", "localhost")) %>
+  port: <%= ENV.fetch("TEST_DATABASE_PORT", ENV.fetch("DATABASE_PORT", 5433)) %>
   username: <%= ENV.fetch("TEST_DATABASE_USERNAME", ENV.fetch("DATABASE_USERNAME", "postgres")) %>
   password: <%= ENV.fetch("TEST_DATABASE_PASSWORD", ENV.fetch("DATABASE_PASSWORD", "postgres")) %>
   database: <%= ENV.fetch("TEST_DATABASE_NAME", "signal_journal_test") %>

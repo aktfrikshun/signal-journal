@@ -1,0 +1,102 @@
+default:
+  candidates:
+    - symbol: PWR
+      source: ThemeWatch
+      strategy_type: trend_compounder
+      theme: grid_infrastructure
+      sub_theme: transmission
+      active: true
+      sector: Industrials
+      industry: Engineering & Construction
+      asset_intensity_score: 2
+      notes: Grid hardening and transmission buildout make this a core infrastructure compounder.
+    - symbol: ETN
+      source: Manual
+      strategy_type: dividend_compounder
+      theme: grid_infrastructure
+      sub_theme: electrification
+      active: true
+      sector: Industrials
+      industry: Electrical Equipment
+      asset_intensity_score: 2
+      notes: Power management and electrification exposure support both trend and dividend cases.
+    - symbol: CEG
+      source: ThemeWatch
+      strategy_type: trend_compounder
+      theme: power_demand
+      sub_theme: nuclear
+      active: true
+      sector: Utilities
+      industry: Independent Power Producers
+      asset_intensity_score: 3
+      notes: Owned nuclear generation ties directly to power demand and asset ownership.
+    - symbol: NEE
+      source: Manual
+      strategy_type: dividend_compounder
+      theme: utility_scale_energy
+      sub_theme: utility
+      active: true
+      sector: Utilities
+      industry: Regulated Electric
+      asset_intensity_score: 3
+      notes: Regulated utility plus renewables platform fits the dividend compounder sleeve.
+    - symbol: FSLR
+      source: Manual
+      strategy_type: trend_compounder
+      theme: utility_scale_energy
+      sub_theme: solar
+      active: true
+      sector: Technology
+      industry: Solar Manufacturing
+      asset_intensity_score: 2
+      notes: Utility-scale solar manufacturing can surface as a trend compounder when price structure improves.
+    - symbol: BIPC
+      source: Manual
+      strategy_type: dividend_compounder
+      theme: asset_ownership
+      sub_theme: infrastructure
+      active: true
+      sector: Industrials
+      industry: Infrastructure Owners
+      asset_intensity_score: 3
+      notes: Contracted infrastructure cash flows and asset ownership fit the dividend sleeve.
+    - symbol: DUK
+      source: Manual
+      strategy_type: dividend_compounder
+      theme: power_demand
+      sub_theme: utility
+      active: true
+      sector: Utilities
+      industry: Regulated Electric
+      asset_intensity_score: 3
+      notes: Regulated utility exposure gives the dashboard a durable power-demand dividend candidate.
+    - symbol: VRT
+      source: ThemeWatch
+      strategy_type: trend_compounder
+      theme: power_demand
+      sub_theme: data_center_power
+      active: true
+      sector: Industrials
+      industry: Electrical Equipment
+      asset_intensity_score: 2
+      notes: Data-center power infrastructure gives this trend compounder a clear macro tailwind.
+    - symbol: HUBB
+      source: ThemeWatch
+      strategy_type: trend_compounder
+      theme: grid_infrastructure
+      sub_theme: electrification
+      active: true
+      sector: Industrials
+      industry: Electrical Equipment
+      asset_intensity_score: 2
+      notes: Grid hardware and electrification spend make this a practical infrastructure compounder.
+    - symbol: FE
+      source: Manual
+      strategy_type: dividend_compounder
+      theme: grid_infrastructure
+      sub_theme: utility
+      active: true
+      sector: Utilities
+      industry: Regulated Electric
+      asset_intensity_score: 3
+      notes: Utility capex and cash yield offer another steady dividend compounder candidate.

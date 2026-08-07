@@ -1,0 +1,42 @@
+<%= form_with model: watchlist, local: true do |f| %>
+  <% if watchlist.errors.any? %>
+    <div class="app-callout app-callout--danger">
+      <strong><%= pluralize(watchlist.errors.count, "error") %> prohibited this watchlist from saving:</strong>
+      <ul class="app-list">
+        <% watchlist.errors.full_messages.each do |msg| %>
+          <li><%= msg %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <section class="app-form-shell">
+    <div class="app-form-grid">
+      <div class="app-form-field">
+        <%= f.label :name %>
+        <%= f.text_field :name %>
+      </div>
+      <div class="app-form-field">
+        <%= f.label :strategy_mode %>
+        <%= f.select :strategy_mode, options_for_select(watchlist_strategy_mode_options, watchlist.strategy_mode.presence || "mixed"), include_blank: true %>
+      </div>
+      <div class="app-form-field">
+        <%= f.label :theme %>
+        <%= f.select :theme, options_for_select(signal_theme_options, watchlist.theme), include_blank: true %>
+      </div>
+      <div class="app-form-field">
+        <%= f.label :active %>
+        <%= f.select :active, options_for_select([["Active", true], ["Inactive", false]], watchlist.active) %>
+      </div>
+      <div class="app-form-field" style="grid-column: 1 / -1;">
+        <%= f.label :description %>
+        <%= f.text_area :description, rows: 4 %>
+      </div>
+    </div>
+
+    <div class="app-form-actions">
+      <%= f.submit class: "app-button app-button--primary" %>
+      <%= link_to "Back to Watchlists", watchlists_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
+<% end %>

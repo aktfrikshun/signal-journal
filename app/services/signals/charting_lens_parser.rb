@@ -3,6 +3,8 @@ module Signals
     def self.parse(text)
       return [] if text.blank?
 
+      text = text.to_s.gsub("\r\n", "\n").gsub("\r", "\n")
+
       # Split text into individual signal blocks
       signal_blocks = split_into_signal_blocks(text)
 
@@ -86,20 +88,52 @@ module Signals
         result[:stop_loss_price] = match[1].to_f
       end
 
-      # Support price - look for "support at $X.XX" or similar patterns
-      if match = text.match(/(?:support at|above the support at|support.*?\$)\s*\$?(\d+(?:\.\d+)?)/i)
-        result[:support_price] = match[1].to_f
+      if support_price = extract_price(text, support_patterns)
+        result[:support_price] = support_price
       end
 
-      # Resistance price - look for price followed by "resistance" or "clear $X.XX resistance"
-      if match = text.match(/(?:clear|resistance).*?\$?(\d+(?:\.\d+)?).*?(?:resistance|to continue)/i)
-        result[:resistance_price] = match[1].to_f
+      if resistance_price = extract_price(text, resistance_patterns)
+        result[:resistance_price] = resistance_price
       end
 
       # Set source if we parsed anything meaningful
       result[:source] = "ChartingLens" if result.keys.size > 1 # More than just signal_snapshot
 
       result
+    end
+
+    def self.extract_price(text, patterns)
+      patterns.each do |pattern|
+        match = text.match(pattern)
+        return match[1].to_f if match
+      end
+
+      nil
+    end
+
+    def self.support_patterns
+      [
+        /support at\s*\$?(\d+(?:\.\d+)?)/i,
+        /above the support at\s*\$?(\d+(?:\.\d+)?)/i,
+        /above the\s*\$?(\d+(?:\.\d+)?)\s+support/i,
+        /near significant support at\s*\$?(\d+(?:\.\d+)?)/i,
+        /just above the\s*\$?(\d+(?:\.\d+)?)\s+support/i,
+        /support(?:\s*\(\d+ touches\))?.*?\$?(\d+(?:\.\d+)?)/i
+      ]
+    end
+
+    def self.resistance_patterns
+      [
+        /breakout above\s*\$?(\d+(?:\.\d+)?)\s+resistance/i,
+        /watch for a breakout above\s*\$?(\d+(?:\.\d+)?)\s+resistance/i,
+        /push above\s*\$?(\d+(?:\.\d+)?)\s+resistance/i,
+        /move above\s*\$?(\d+(?:\.\d+)?)\s+resistance/i,
+        /clear\s*\$?(\d+(?:\.\d+)?)\s+resistance/i,
+        /towards\s*\$?(\d+(?:\.\d+)?)\s+resistance/i,
+        /resistance at\s*\$?(\d+(?:\.\d+)?)/i,
+        /the next resistance at\s*\$?(\d+(?:\.\d+)?)/i,
+        /distance to resistance at\s*\$?(\d+(?:\.\d+)?)/i
+      ]
     end
   end
 end

@@ -1,0 +1,9 @@
+<div id="<%= stream_context == :dashboard ? "dashboard_notifications_list" : "notifications_index_list" %>" class="dashboard-card-stack">
+  <% if notifications.any? %>
+    <% notifications.each do |notification| %>
+      <%= render "system_notifications/notification", notification: notification %>
+    <% end %>
+  <% else %>
+    <%= render "dashboard/empty_state", message: empty_message, icon: "alert" %>
+  <% end %>
+</div>

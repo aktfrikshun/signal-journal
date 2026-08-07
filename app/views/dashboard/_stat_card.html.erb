@@ -1,0 +1,23 @@
+<% tone ||= "info" %>
+<% value = local_assigns.fetch(:value) %>
+<% title = local_assigns.fetch(:title) %>
+<% subtitle = local_assigns[:subtitle] %>
+<% meta = Array(local_assigns[:meta]) %>
+<% icon = local_assigns[:icon] || "summary" %>
+<div class="dashboard-stat-card">
+  <div class="dashboard-stat-card__header">
+    <div class="dashboard-stat-card__title"><%= title %></div>
+    <%= dashboard_icon(icon) %>
+  </div>
+  <p class="dashboard-stat-card__value"><%= value %></p>
+  <% if subtitle.present? %>
+    <div class="dashboard-stat-card__body"><%= subtitle %></div>
+  <% end %>
+  <% if meta.any? %>
+    <div class="dashboard-stat-card__meta">
+      <% meta.each do |item| %>
+        <span class="dashboard-pill <%= tone == "warning" ? "dashboard-pill--warning" : tone == "success" ? "dashboard-pill--success" : "dashboard-pill--slate" %>"><%= item %></span>
+      <% end %>
+    </div>
+  <% end %>
+</div>

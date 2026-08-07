@@ -1,0 +1,34 @@
+<article id="<%= dom_id(notification) %>" class="dashboard-card dashboard-card--notification">
+  <div class="dashboard-card__header">
+    <div>
+      <div class="dashboard-card__eyebrow">
+        <%= dashboard_icon("alert") %>
+        <%= notification.kind.humanize %>
+      </div>
+      <h3><%= notification.title %></h3>
+    </div>
+    <span class="<%= dashboard_notification_badge_class(notification) %>"><%= notification.severity.humanize %></span>
+  </div>
+
+  <p class="dashboard-card__summary"><%= notification.message %></p>
+
+  <div class="dashboard-card__meta">
+    <span><strong><%= dashboard_notification_subject(notification) %></strong></span>
+    <span><%= time_ago_in_words(notification.triggered_at) %> ago</span>
+    <% unless notification.read? %><span class="dashboard-pill dashboard-pill--info">Unread</span><% end %>
+    <% if notification.dismissed? %><span class="dashboard-pill dashboard-pill--muted">Dismissed</span><% end %>
+  </div>
+
+  <div class="dashboard-card__actions">
+    <% unless notification.read? %>
+      <%= button_to mark_read_system_notification_path(notification), method: :patch, class: "dashboard-button dashboard-button--ghost dashboard-button--small" do %>
+        Mark read
+      <% end %>
+    <% end %>
+    <% unless notification.dismissed? %>
+      <%= button_to dismiss_system_notification_path(notification), method: :patch, class: "dashboard-button dashboard-button--ghost dashboard-button--small" do %>
+        Dismiss
+      <% end %>
+    <% end %>
+  </div>
+</article>

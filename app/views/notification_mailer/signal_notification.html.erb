@@ -1,0 +1,14 @@
+<h1><%= @notification.title %></h1>
+
+<p><%= @notification.message %></p>
+
+<p><strong>Severity:</strong> <%= @notification.severity.humanize %></p>
+<% if @notification.symbol.present? %>
+  <p><strong>Symbol:</strong> <%= @notification.symbol %></p>
+<% end %>
+<p><strong>Triggered:</strong> <%= @notification.triggered_at.in_time_zone.strftime("%b %-d, %Y %-I:%M %p %Z") %></p>
+
+<p><a href="<%= @dashboard_url %>">Open dashboard</a></p>
+<% if @signal_url.present? %>
+  <p><a href="<%= @signal_url %>">Open signal detail</a></p>
+<% end %>

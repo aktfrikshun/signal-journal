@@ -1,0 +1,124 @@
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Watchlist Analysis</div>
+      <h1 class="app-page-title"><%= @watchlist.name %></h1>
+      <p class="app-page-subtitle">Unified buy, hold, and sell framing across the watchlist while preserving the underlying tactical versus compounder scoring logic.</p>
+    </div>
+    <div class="app-actions">
+      <%= link_to "Back to Watchlist", watchlist_path(@watchlist), class: "app-button app-button--secondary" %>
+    </div>
+  </section>
+
+  <section class="app-filter-shell">
+    <div class="app-section-header">
+      <div>
+        <h2>Analysis Filters</h2>
+        <p class="app-section-subtitle">Focus the recommendation table by current action bucket, quote quality, or strategy type.</p>
+      </div>
+    </div>
+    <%= form_with url: analysis_watchlist_path(@watchlist), method: :get, local: true do |f| %>
+      <div class="app-form-grid">
+        <div class="app-form-field">
+          <%= f.label :analysis_date %>
+          <%= f.date_field :analysis_date, value: @analysis_result.analysis_date %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :recommendation %>
+          <%= f.select :recommendation, options_for_select([["All", ""], ["Buy", "buy"], ["Hold", "hold"], ["Sell", "sell"]], @analysis_result.filters[:recommendation]) %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :quote_quality %>
+          <%= f.select :quote_quality, options_for_select([["All", ""], ["ok", "ok"], ["fallback", "fallback"], ["warning", "warning"], ["suspect", "suspect"]], @analysis_result.filters[:quote_quality]) %>
+        </div>
+        <div class="app-form-field">
+          <%= f.label :strategy_type %>
+          <%= f.select :strategy_type, options_for_select([["All", ""]] + signal_strategy_type_options, @analysis_result.filters[:strategy_type]) %>
+        </div>
+      </div>
+      <div class="app-form-actions">
+        <%= f.submit "Apply Filters", class: "app-button app-button--primary" %>
+        <%= link_to "Clear", analysis_watchlist_path(@watchlist), class: "app-button app-button--secondary" %>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="app-stat-grid app-stat-grid--dense">
+    <div class="app-stat-card">
+      <h3>Buy</h3>
+      <p class="app-stat-card__value"><%= @analysis_result.summary_counts.fetch("buy", 0) %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Hold</h3>
+      <p class="app-stat-card__value"><%= @analysis_result.summary_counts.fetch("hold", 0) %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Sell</h3>
+      <p class="app-stat-card__value"><%= @analysis_result.summary_counts.fetch("sell", 0) %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Last Price Refresh</h3>
+      <p class="app-stat-card__value" style="font-size: 1rem;"><%= @analysis_result.last_price_refresh_at.present? ? price_last_updated_timestamp_label(@analysis_result.last_price_refresh_at) : "Not refreshed" %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Last Analysis Run</h3>
+      <p class="app-stat-card__value" style="font-size: 1rem;"><%= @analysis_result.last_analysis_run_at.present? ? price_last_updated_timestamp_label(@analysis_result.last_analysis_run_at) : "Not analyzed" %></p>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Watchlist Recommendations</h2>
+        <p class="app-section-subtitle">Buy/hold/sell is a presentation layer here: buy now and accumulate map to buy, watch maps to hold, and skip or avoid maps to sell.</p>
+      </div>
+    </div>
+
+    <% if @analysis_result.rows.any? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="620px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="symbol">Symbol</th>
+                <th data-field="price" data-type="number">Current Price</th>
+                <th data-field="recommendation">Recommendation</th>
+                <th data-field="score" data-type="number">Score</th>
+                <th data-field="momentum" data-type="number">Momentum</th>
+                <th data-field="breakout" data-type="number">Breakout</th>
+                <th data-field="quote_quality">Quote Quality</th>
+                <th data-field="reasons">Top Reasons</th>
+                <th data-field="risks">Top Risks</th>
+                <th data-field="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @analysis_result.rows.each do |analysis| %>
+                <% recommendation = analysis.signal_recommendation %>
+                <tr>
+                  <td>
+                    <div class="dashboard-table__symbol">
+                      <%= link_to recommendation.symbol, signal_recommendation_path(recommendation) %>
+                      <span class="dashboard-table__muted"><%= strategy_type_label(analysis.strategy_type || recommendation.strategy_type) %></span>
+                    </div>
+                  </td>
+                  <td><%= recommendation.last_price.present? ? number_to_currency(recommendation.last_price) : "—" %></td>
+                  <td><span class="<%= watchlist_action_badge_class(analysis) %>"><%= watchlist_action_label(analysis) %></span></td>
+                  <td><%= number_with_precision(analysis.ranking_score, precision: 0) %></td>
+                  <td><%= analysis.momentum_score.present? ? number_with_precision(analysis.momentum_score, precision: 0) : "—" %></td>
+                  <td><%= analysis.breakout_score.present? ? number_with_precision(analysis.breakout_score, precision: 0) : "—" %></td>
+                  <td><%= analysis.metadata_json["quote_quality"].presence || "ok" %></td>
+                  <td><%= analysis.good_reasons_list.first(2).join("; ").presence || "—" %></td>
+                  <td><%= analysis.bad_reasons_list.first(2).join("; ").presence || "—" %></td>
+                  <td><%= link_to "Open Signal", signal_recommendation_path(recommendation), class: "dashboard-link" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">No analysis rows yet for this watchlist and filter set. The scheduled workflow will populate this after the next refresh and analysis cycle.</div>
+    <% end %>
+  </section>
+</div>

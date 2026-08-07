@@ -1,0 +1,6 @@
+pin "application"
+pin "@hotwired/turbo-rails", to: "turbo.min.js"
+pin "@hotwired/stimulus", to: "stimulus.min.js"
+pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
+pin "ag-grid-community", to: "https://cdn.jsdelivr.net/npm/ag-grid-community@32.3.9/dist/package/main.esm.min.mjs"
+pin_all_from "app/javascript/controllers", under: "controllers"

@@ -1,0 +1,33 @@
+<section class="dashboard-panel">
+  <div class="dashboard-section-header">
+    <div>
+      <h2>Background Pricing Refresh</h2>
+      <p class="dashboard-section-subtitle">Freshness, queue status, and backup controls for the pricing layer.</p>
+      <p class="dashboard-section-note">
+        <span class="dashboard-pill" style="background:<%= pricing_refresh_color(dashboard.last_price_refresh_at, stale_symbols_remaining: dashboard.stale_symbols_remaining, queue_stats: dashboard.pricing_queue_stats) %>; color:white;">
+          <%= pricing_refresh_state(dashboard.last_price_refresh_at, stale_symbols_remaining: dashboard.stale_symbols_remaining, queue_stats: dashboard.pricing_queue_stats) %>
+        </span>
+      </p>
+      <p class="dashboard-section-note">Last successful price refresh: <strong><%= price_last_updated_timestamp_label(dashboard.last_price_refresh_at) %></strong></p>
+      <p class="dashboard-section-note dashboard-section-note--tight">Stale symbols remaining: <strong><%= dashboard.stale_symbols_remaining %></strong></p>
+      <p class="dashboard-section-note dashboard-section-note--tight">
+        <span class="dashboard-pill" style="background:<%= intraday_monitor_color(dashboard.intraday_monitoring) %>; color:white;">
+          <%= intraday_monitor_state(dashboard.intraday_monitoring) %>
+        </span>
+      </p>
+      <p class="dashboard-section-note dashboard-section-note--tight">
+        Intraday monitor: every <strong><%= dashboard.intraday_monitoring[:interval_minutes] %> min</strong> during <strong><%= dashboard.intraday_monitoring[:market_hours_label] %></strong>
+      </p>
+      <p class="dashboard-section-note dashboard-section-note--tight">
+        Analysis refresh: every <strong><%= dashboard.intraday_monitoring[:analysis_interval_minutes] %> min</strong>
+      </p>
+      <p class="dashboard-section-note dashboard-section-note--tight">Last intraday check: <strong><%= price_last_updated_timestamp_label(dashboard.intraday_last_checked_at) %></strong></p>
+      <p class="dashboard-section-note dashboard-section-note--tight">Last scheduler pulse: <strong><%= price_last_updated_timestamp_label(dashboard.last_scheduler_pulse_at) %></strong></p>
+      <p class="dashboard-section-note dashboard-section-note--tight">Last notification dispatch: <strong><%= price_last_updated_timestamp_label(dashboard.last_notification_dispatch_at) %></strong></p>
+    </div>
+    <div class="dashboard-actions">
+      <%= link_to "Jobs", sidekiq_web_path, class: "dashboard-button dashboard-button--ghost" %>
+      <%= link_to "Export Signals Backup", export_backup_signal_recommendations_path(format: :json), class: "dashboard-button dashboard-button--ghost" %>
+    </div>
+  </div>
+</section>

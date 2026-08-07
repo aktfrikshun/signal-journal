@@ -107,6 +107,8 @@ module Signals
         held_days: rec.held_days,
         last_price: decimal_or_nil(rec.last_price),
         dividend_yield: decimal_or_nil(rec.dividend_yield),
+        dividend_growth_rate: decimal_or_nil(rec.dividend_growth_rate),
+        payout_ratio: decimal_or_nil(rec.payout_ratio),
         dividend_growth_years: rec.dividend_growth_years,
         recommendation: strategy_result[:recommendation],
         confidence: strategy_result[:confidence],
@@ -116,7 +118,16 @@ module Signals
         breakout_score: strategy_result[:breakout_score],
         pre_breakout_score: strategy_result[:pre_breakout_score],
         compounder_score: strategy_result[:compounder_score],
+        trend_quality_score: strategy_result[:trend_quality_score],
+        volatility_control_score: strategy_result[:volatility_control_score],
+        pullback_quality_score: strategy_result[:pullback_quality_score],
+        valuation_extension_score: strategy_result[:valuation_extension_score],
+        dividend_quality_score: strategy_result[:dividend_quality_score],
         theme_alignment_score: theme_score,
+        price_return_1y: strategy_result[:price_return_1y],
+        price_return_3y: strategy_result[:price_return_3y],
+        total_return_1y: strategy_result[:total_return_1y],
+        total_return_3y: strategy_result[:total_return_3y],
         buy_now_eligible: strategy_result[:buy_now_eligible],
         starter_candidate: strategy_result[:starter_candidate],
         starter_candidate_reasons: strategy_result[:starter_candidate_reasons],
@@ -135,13 +146,26 @@ module Signals
         source: "rules",
         has_open_trade: has_open_trade,
         missing_fields: missing_fields,
+        quote_status: quote_flags[:quote_quality],
+        provisional: strategy_result[:provisional] == true,
         metadata: {
           strategy_type: strategy_type,
           theme: rec.theme,
           sub_theme: rec.sub_theme,
           asset_intensity_score: rec.asset_intensity_score,
           dividend_yield: decimal_or_nil(rec.dividend_yield),
+          dividend_growth_rate: decimal_or_nil(rec.dividend_growth_rate),
+          payout_ratio: decimal_or_nil(rec.payout_ratio),
           dividend_growth_years: rec.dividend_growth_years,
+          trend_quality_score: strategy_result[:trend_quality_score],
+          volatility_control_score: strategy_result[:volatility_control_score],
+          pullback_quality_score: strategy_result[:pullback_quality_score],
+          valuation_extension_score: strategy_result[:valuation_extension_score],
+          dividend_quality_score: strategy_result[:dividend_quality_score],
+          price_return_1y: strategy_result[:price_return_1y],
+          price_return_3y: strategy_result[:price_return_3y],
+          total_return_1y: strategy_result[:total_return_1y],
+          total_return_3y: strategy_result[:total_return_3y],
           upside_pct: metrics[:upside_pct],
           downside_pct: metrics[:downside_pct],
           in_entry_zone: metrics[:in_entry_zone],
@@ -150,9 +174,12 @@ module Signals
           has_open_trade: has_open_trade,
           missing_fields: missing_fields,
           quote_quality: quote_flags[:quote_quality],
+          quote_status: quote_flags[:quote_quality],
           quote_provider: quote_flags[:provider],
           quote_fallback_used: quote_flags[:fallback_used],
           quote_warnings: quote_flags[:warnings],
+          price_data_available: quote_flags[:price_data_available],
+          timing_reliable: quote_flags[:timing_reliable],
           theme_alignment_score: theme_score,
           compounder_score: strategy_result[:compounder_score],
           breakout_trade_score: strategy_result[:breakout_score],
@@ -166,6 +193,7 @@ module Signals
           analysis_stage: strategy_result[:analysis_stage],
           trend_flags: strategy_result[:trend_flags],
           compounder_explanation: strategy_result[:explanation_payload],
+          provisional: strategy_result[:provisional] == true,
           momentum_flags: strategy_result[:momentum_flags],
           breakout_flags: strategy_result[:breakout_flags],
           display_recommendation: display_recommendation(strategy_type, strategy_result[:recommendation]),
@@ -230,6 +258,8 @@ module Signals
 
     def analyze_trend_strategy(rec, strategy_type:, metrics:, missing_fields:, has_open_trade:, quote_flags:, theme_score:)
       trend = trend_profile_for(rec, require_longer_history: false)
+      return_profile = return_profile_for(rec)
+      compounder_metrics = compounder_metrics_for(rec, strategy_type:, trend:, theme_score:)
       scorecard = trend_scorecard(missing_fields, quote_flags, trend, theme_score)
       analyze_compounder_strategy(
         recommendation: rec,
@@ -237,6 +267,8 @@ module Signals
         quote_flags: quote_flags,
         missing_fields: missing_fields,
         trend: trend,
+        return_profile: return_profile,
+        compounder_metrics: compounder_metrics,
         theme_score: theme_score,
         scorecard: scorecard
       )
@@ -244,6 +276,8 @@ module Signals
 
     def analyze_dividend_strategy(rec, metrics:, missing_fields:, has_open_trade:, quote_flags:, theme_score:)
       trend = trend_profile_for(rec, require_longer_history: false)
+      return_profile = return_profile_for(rec)
+      compounder_metrics = compounder_metrics_for(rec, strategy_type: "dividend_compounder", trend:, theme_score:)
       scorecard = dividend_scorecard(rec, missing_fields, quote_flags, trend, theme_score)
       analyze_compounder_strategy(
         recommendation: rec,
@@ -251,12 +285,14 @@ module Signals
         quote_flags: quote_flags,
         missing_fields: missing_fields,
         trend: trend,
+        return_profile: return_profile,
+        compounder_metrics: compounder_metrics,
         theme_score: theme_score,
         scorecard: scorecard
       )
     end
 
-    def analyze_compounder_strategy(recommendation:, strategy_type:, quote_flags:, missing_fields:, trend:, theme_score:, scorecard:)
+    def analyze_compounder_strategy(recommendation:, strategy_type:, quote_flags:, missing_fields:, trend:, return_profile:, compounder_metrics:, theme_score:, scorecard:)
       apply_playbook_guardrails(
         strategy_type: strategy_type,
         result: Signals::CompounderAnalyzer.analyze(
@@ -265,6 +301,8 @@ module Signals
         quote_flags: quote_flags,
         missing_fields: missing_fields,
         trend: trend,
+        return_profile: return_profile,
+        compounder_metrics: compounder_metrics,
         theme_score: theme_score,
         scorecard: scorecard
       ),
@@ -515,6 +553,42 @@ module Signals
       }
     end
 
+    def compounder_metrics_for(rec, strategy_type:, trend:, theme_score:)
+      {
+        trend_quality_score: trend_quality_score_for(trend),
+        volatility_control_score: volatility_control_score_for(trend),
+        pullback_quality_score: pullback_quality_score_for(trend),
+        valuation_extension_score: valuation_extension_score_for(trend),
+        dividend_quality_score: dividend_quality_score_for(rec, strategy_type:, trend:),
+        theme_alignment_score: theme_score
+      }
+    end
+
+    def return_profile_for(rec)
+      price_return_1y = rec.price_return_1y
+      price_return_3y = rec.price_return_3y
+      total_return_1y = rec.total_return_1y
+      total_return_3y = rec.total_return_3y
+
+      if price_return_1y.blank? || price_return_3y.blank?
+        time_series = fetch_time_series(rec.symbol)
+        closes = Array(time_series[:candles]).filter_map { |candle| candle[:close]&.to_f }
+        current_close = closes.last || rec.last_price&.to_f
+        price_return_1y ||= round_decimal(percentage_change(current_close, close_n_periods_ago(closes, 252)))
+        price_return_3y ||= round_decimal(percentage_change(current_close, close_n_periods_ago(closes, 756)))
+      end
+
+      total_return_1y ||= estimated_total_return(price_return_1y, rec.dividend_yield, years: 1)
+      total_return_3y ||= estimated_total_return(price_return_3y, rec.dividend_yield, years: 3)
+
+      {
+        price_return_1y: round_decimal(price_return_1y),
+        price_return_3y: round_decimal(price_return_3y),
+        total_return_1y: round_decimal(total_return_1y),
+        total_return_3y: round_decimal(total_return_3y)
+      }
+    end
+
     def breakout_readiness_for(rec, metrics:, missing_fields:, has_open_trade:, quote_flags:)
       return empty_breakout_readiness unless breakout_readiness_candidate?(metrics, quote_flags, missing_fields, has_open_trade)
 
@@ -760,13 +834,28 @@ module Signals
 
     def quote_flags_for(rec)
       symbol_flags = @quote_quality_summary.dig(:per_symbol, rec.symbol.to_s.upcase) || {}
+      quote_quality = symbol_flags[:status].presence || symbol_flags[:quote_quality].presence || inferred_quote_quality_for(rec)
+      usable_for_analysis = rec.last_price.present? && !quote_quality.in?(%w[missing suspect])
+
       {
-        quote_quality: symbol_flags[:status].presence || symbol_flags[:quote_quality].presence || "ok",
+        quote_quality: quote_quality,
         provider: symbol_flags[:provider],
-        fallback_used: symbol_flags[:fallback_used] || false,
+        fallback_used: symbol_flags[:fallback_used] || quote_quality.in?(%w[fallback stale]),
         warnings: Array(symbol_flags[:warnings]),
-        usable_for_analysis: (symbol_flags[:status].presence || symbol_flags[:quote_quality].presence || "ok") != "suspect"
+        # Suspect quotes are visible and explainable, but they should not drive
+        # timing-sensitive math like near-target or below-stop checks.
+        usable_for_analysis: usable_for_analysis,
+        usable_for_timing: quote_quality == "ok",
+        price_data_available: rec.last_price.present? && !quote_quality.in?(%w[missing suspect]),
+        timing_reliable: quote_quality == "ok"
       }
+    end
+
+    def inferred_quote_quality_for(rec)
+      return "missing" if rec.last_price.blank?
+      return "stale" if rec.latest_price_at.blank? || rec.latest_price_at < 1.day.ago
+
+      "ok"
     end
 
     def stale_signal?(rec)
@@ -812,6 +901,63 @@ module Signals
 
       returns = closes.each_cons(2).map { |previous, current| ((current - previous) / previous).abs }
       returns.sum / returns.size
+    end
+
+    def trend_quality_score_for(trend)
+      score = 0
+      score += 10 if trend[:above_20]
+      score += 10 if trend[:above_50]
+      score += 5 if trend[:higher_lows]
+      score += 5 if trend[:positive_trend]
+      round_decimal(score)
+    end
+
+    def volatility_control_score_for(trend)
+      score = 0
+      score += 10 if trend[:moderate_volatility]
+      score += 5 unless trend[:erratic]
+      score -= 10 if trend[:erratic]
+      round_decimal(score.clamp(0, 15))
+    end
+
+    def pullback_quality_score_for(trend)
+      score = 0
+      score += 15 if trend[:pullback_held]
+      score += 5 if trend[:higher_lows]
+      round_decimal(score.clamp(0, 20))
+    end
+
+    def valuation_extension_score_for(trend)
+      score = 0
+      score += 10 unless trend[:extended_above_trend]
+      score += 5 if trend[:pullback_held]
+      score -= 10 if trend[:extended_above_trend]
+      round_decimal(score.clamp(0, 15))
+    end
+
+    def dividend_quality_score_for(rec, strategy_type:, trend:)
+      return nil unless strategy_type == "dividend_compounder"
+
+      score = 0
+      score += 10 if rec.dividend_yield.to_d >= 2.0
+      score += 10 if rec.dividend_growth_years.to_i >= 10
+      score += 5 if rec.dividend_growth_rate.to_d >= 5.0
+      score += 5 if rec.payout_ratio.present? && rec.payout_ratio.to_d <= 70
+      score -= 10 if trend[:yield_trap]
+      round_decimal(score.clamp(0, 30))
+    end
+
+    def close_n_periods_ago(closes, periods)
+      return if closes.size < periods
+
+      closes[-periods]
+    end
+
+    def estimated_total_return(price_return, dividend_yield, years:)
+      return round_decimal(price_return) if price_return.present? && dividend_yield.blank?
+      return nil if price_return.blank?
+
+      round_decimal(price_return.to_f + (dividend_yield.to_f * years.to_i))
     end
 
     def round_decimal(value)

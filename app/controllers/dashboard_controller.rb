@@ -17,10 +17,20 @@ class DashboardController < ApplicationController
     redirect_to root_path, notice: "Queued price refresh for #{stale_symbols.size} stale symbols (job #{result.job_id})."
   end
 
+  def enqueue_compounder_refresh
+    result = RefreshCompounderUniverseJob.perform_later(date: Date.current)
+    redirect_to root_path, notice: "Queued compounder universe refresh and analysis (job #{result.job_id})."
+  end
+
+  def enqueue_market_pulse
+    result = Signals::IntradayMonitorJob.perform_later(now: Time.current, force: true)
+    redirect_to root_path, notice: "Queued market pulse refresh (job #{result.job_id})."
+  end
+
   private
 
   def dashboard_filters
-    params.permit(:analysis_date, :strategy_group, :strategy_type, :theme, :source)
+    params.permit(:analysis_date, :strategy_group, :strategy_type, :theme, :sub_theme, :recommendation, :tier, :entry_timing, :confidence, :source, :recent_alerts, :search)
   end
 
   def sidekiq_queue_stats

@@ -1,2 +1,93 @@
-<h1>Trades#index</h1>
-<p>Find me in app/views/trades/index.html.erb</p>
+<div class="app-page">
+  <section class="app-page-header">
+    <div>
+      <div class="app-page-kicker">Execution Journal</div>
+      <h1 class="app-page-title">Trades</h1>
+      <p class="app-page-subtitle">Track opened positions, unrealized performance, and the signal lineage behind every trade.</p>
+    </div>
+
+    <div class="app-actions">
+      <%= link_to "New Trade", new_trade_path, class: "app-button app-button--primary" %>
+      <%= link_to "Back to Signals", signal_recommendations_path, class: "app-button app-button--secondary" %>
+    </div>
+  </section>
+
+  <section class="app-stat-grid app-stat-grid--dense">
+    <div class="app-stat-card">
+      <h3>Open trades</h3>
+      <p class="app-stat-card__value"><%= @trades.count(&:state_open?) %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Closed trades</h3>
+      <p class="app-stat-card__value"><%= @trades.count(&:state_closed?) %></p>
+    </div>
+    <div class="app-stat-card">
+      <h3>Partially closed</h3>
+      <p class="app-stat-card__value"><%= @trades.count(&:state_partially_closed?) %></p>
+    </div>
+  </section>
+
+  <section class="app-table-card">
+    <div class="app-section-header">
+      <div>
+        <h2>Trade Ledger</h2>
+        <p class="app-section-subtitle">AG Grid powers the interactive layer while the table remains server-rendered underneath for reliable fallbacks.</p>
+      </div>
+    </div>
+
+    <% if @trades.any? %>
+      <div class="app-ag-grid-shell" data-controller="ag-grid-table" data-ag-grid-table-height-value="560px">
+        <div class="app-table-shell">
+          <table class="app-table app-table--source">
+            <thead>
+              <tr>
+                <th data-field="symbol">Symbol</th>
+                <th data-field="state">State</th>
+                <th data-field="broker">Broker</th>
+                <th data-field="opened_at">Opened</th>
+                <th data-field="entry_price" data-type="number">Entry</th>
+                <th data-field="last_price" data-type="number">Last</th>
+                <th data-field="unrealized">Unrealized</th>
+                <th data-field="actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @trades.each do |trade| %>
+                <tr>
+                  <td>
+                    <div class="dashboard-table__symbol">
+                      <%= link_to trade.signal_recommendation.symbol, trade_path(trade) %>
+                      <span class="app-subtle"><%= strategy_type_label(trade.signal_recommendation.strategy_type) %></span>
+                    </div>
+                  </td>
+                  <td><span class="dashboard-pill dashboard-pill--slate"><%= trade.state.humanize %></span></td>
+                  <td><%= trade.broker.presence || "—" %></td>
+                  <td><%= trade.opened_at&.strftime("%b %-d, %Y %-I:%M %p") || "—" %></td>
+                  <td><%= trade.entry_price.present? ? number_to_currency(trade.entry_price) : "—" %></td>
+                  <td><%= trade.signal_recommendation.last_price.present? ? number_to_currency(trade.signal_recommendation.last_price) : "—" %></td>
+                  <td>
+                    <% if trade.unrealized_result_pct.present? %>
+                      <span class="<%= trade.unrealized_result_pct.positive? ? 'dashboard-pill dashboard-pill--success' : 'dashboard-pill dashboard-pill--danger' %>">
+                        <%= number_to_percentage(trade.unrealized_result_pct, precision: 2) %>
+                      </span>
+                    <% else %>
+                      —
+                    <% end %>
+                  </td>
+                  <td>
+                    <div class="app-table-actions">
+                      <%= link_to "View", trade_path(trade), class: "dashboard-link" %>
+                      <%= link_to "Edit", edit_trade_path(trade), class: "dashboard-link" %>
+                    </div>
+                  </td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% else %>
+      <div class="app-empty-state">No trades recorded yet. Create one from a signal when you want to track live execution against the journal.</div>
+    <% end %>
+  </section>
+</div>
